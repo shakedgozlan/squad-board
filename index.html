@@ -381,7 +381,11 @@ function fromRow(r){return{id:r.id,num:r.num,title:r.title,description:r.descrip
 const MAP={recDeadline:'rec_deadline',startedAt:'started_at',doneAt:'done_at',proofLink:'proof_link',ghFile:'gh_file',proofBy:'proof_by',createdAt:'created_at',cmtCount:'cmt_count'};
 function toRow(p){const o={};for(const[k,v]of Object.entries(p)){if(k==='type')continue;const c=MAP[k]||k;let x=v;
   if(c==='rec_deadline'||c==='deadline'||c==='assignee')x=v||null;else if(c==='started_at'||c==='done_at')x=v?new Date(v).toISOString():null;o[c]=x}return o}
-async function loadTickets(){const{data,error}=await sb.from('tickets').select('*').order('num');if(error)throw error;tickets=data.map(fromRow);loaded=true;render();if(openId&&!editing)drawTicket()}
+let lastSnap='';
+async function loadTickets(){const{data,error}=await sb.from('tickets').select('*').order('num');if(error)throw error;
+  const snap=JSON.stringify(data);if(loaded&&snap===lastSnap)return;lastSnap=snap;
+  tickets=data.map(fromRow);loaded=true;render();if(openId&&!editing)drawTicket()}
+let rtT=null;const reloadSoon=()=>{clearTimeout(rtT);rtT=setTimeout(()=>loadTickets().catch(()=>{}),400)};
 
 function h(tag,attrs,...kids){const el=document.createElement(tag);
   if(attrs)for(const[k,v]of Object.entries(attrs)){if(v==null||v===false)continue;
@@ -516,6 +520,9 @@ function shell(crumb,main,side,label,opts){opts=opts||{};
   const m=h('div',{className:'modal'+(opts.narrow?' narrow':''),role:'dialog','aria-modal':'true','aria-label':label,dir:'rtl',lang:'he'},
     h('div',{className:'modal-h'},h('div',{className:'crumb'},crumb),h('button',{className:'btn ghost icon','aria-label':'סגירה',onclick:closeModal},ic('x'))),
     body,opts.foot||null);
+  m.dataset.k=opts.key||label;
+  const cur=$('layer').querySelector('.modal');
+  if(cur&&cur.dataset.k===m.dataset.k&&cur.className===m.className){cur.setAttribute('aria-label',label);cur.replaceChildren(...m.childNodes);return cur}
   $('layer').replaceChildren(h('div',{className:'scrim',onclick:closeModal}),m);
   document.removeEventListener('keydown',escKey);document.addEventListener('keydown',escKey);return m}
 
@@ -659,7 +666,7 @@ function drawTicket(){const t=tickets.find(x=>x.id===openId);if(!t){closeModal()
         h('button',{className:'btn ghost',onclick:()=>drawTicket()},'ביטול')))}},ic('trash'),'מחיקת כרטיס'));side.push(ds)}
 
   const crumb=[h('span',null,'משימות'),h('span',null,'/'),h('span',{className:'id'},tid(t)),tag(t.status)];
-  const m=shell(crumb,main,side,t.title||'כרטיס');
+  const m=shell(crumb,main,side,t.title||'כרטיס',{key:'t-'+t.id});
   const mb=m.querySelector('.modal-b');if(mb)mb.scrollTop=scroll;
   if(active){const el=document.getElementById(active);if(el&&!el.disabled)el.focus({preventScroll:true})}}
 
@@ -676,7 +683,7 @@ async function start(k){
   db=true;assets=true;me=k;owner=k==='shaked';realOwner=owner;scope=null;
   render();
   try{await loadTickets()}catch(e){loaded=true;render();$('banner').append(h('div',{className:'banner'},ic('alert'),'אי אפשר לטעון את הלוח כרגע. רעננו את הדף מאוחר יותר.'))}
-  sb.channel('tickets').on('postgres_changes',{event:'*',schema:'public',table:'tickets'},()=>loadTickets().catch(()=>{})).subscribe();
+  sb.channel('tickets').on('postgres_changes',{event:'*',schema:'public',table:'tickets'},reloadSoon).subscribe();
 }
 (()=>{
   const fromHash=decodeURIComponent((location.hash||'').slice(1));
