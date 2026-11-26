@@ -306,6 +306,8 @@ thead th{background:#EFF4F5;color:var(--ink);border-bottom-color:#D5E1E3}
 td.dl .two>span:first-child{font-weight:600;color:var(--ink)}
 td.dl .two>span.nil{font-weight:400;color:var(--faint)}
 td.dl.is-late .two>span:first-child{color:var(--doing)}
+td .btn.take{padding:2px 10px;font-size:.76rem}
+.free{display:inline-flex;align-items:center;font-size:.74rem;color:var(--muted);border:1px dashed var(--line-2);padding:0 7px;line-height:1.7;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -362,7 +364,7 @@ const hasProofOf=t=>!!(t.proof||t.proofLink||(t.ghFile&&t.ghFile.url));
 const typesOf=t=>Array.isArray(t.types)?t.types:(t.type?[t.type]:[]);
 const typeChips=t=>{const a=typesOf(t);return a.length?h('span',{style:'display:inline-flex;flex-wrap:wrap;gap:4px'},a.map(x=>h('span',{className:'chip ty ty-'+(TYC[x]||'x')},x))):h('span',{className:'nil'},'—')};
 const mem=k=>MEMBERS.find(m=>m.k===k);
-const memberName=k=>(mem(k)||{n:'לא שויך'}).n;
+const memberName=k=>(mem(k)||{n:'פנויה'}).n;
 
 let attachMode='gh',realOwner=false,preview='';
 function setPreview(k){preview=k;if(k){owner=false;me=k;meLocked=true;scope='mine'}else{owner=realOwner;me='shaked';meLocked=false;scope='all'}status='all';closeModal();render()}
@@ -402,7 +404,8 @@ function safeUrl(u){return typeof u==='string'&&/^https:\/\//i.test(u)?u:null}
 function av(k,lg){const m=mem(k);return h('span',{className:'av'+(lg?' lg':'')+(m?'':' none'),'aria-hidden':'true'},m?m.n[0]:ic('user'))}
 function tag(s){s=STATUS[s]?s:'todo';return h('span',{className:'tag '+s},h('span',{className:'sq'}),STATUS[s].n)}
 const isMember=()=>!owner;
-function scoped(){return (isMember()&&scope==='mine'&&me)?tickets.filter(t=>t.assignee===me):tickets}
+function scoped(){if(scope==='free')return tickets.filter(t=>!t.assignee);return (isMember()&&scope==='mine'&&me)?tickets.filter(t=>t.assignee===me):tickets}
+async function take(t){if(!me||owner)return;const ok=await upd(t.id,{assignee:me},'המשימה שלך עכשיו');return ok}
 
 /* static chrome */
 $('mark').append(ic('grid'));
@@ -460,8 +463,10 @@ function renderBar(sc){const bar=$('bar');bar.replaceChildren();bar.hidden=loade
     [['all','הכול'],['todo','לביצוע'],['doing','בעבודה'],['done','הושלם']].map(([k,n])=>h('button',{'aria-pressed':String(status===k),onclick:()=>{status=k;render()}},
       k==='all'?null:h('span',{className:'sq',style:'background:var(--'+k+')'}),n,h('span',{className:'n'},loaded?cnt(k):''))));
   bar.append(h('div',{className:'grp'},st));
-  if(isMember()&&me){bar.append(h('div',{className:'grp scope'},h('div',{className:'seg',role:'group','aria-label':'של מי'},
-    [['mine','המשימות שלי'],['all','כל המשימות']].map(([k,n])=>h('button',{'aria-pressed':String(scope===k),onclick:()=>{scope=k;render()}},n)))))}}
+  const freeN=tickets.filter(t=>!t.assignee&&t.status!=='done').length;
+  const scopes=(isMember()&&me)?[['mine','המשימות שלי'],['free','פנויות'],['all','כל המשימות']]:[['all','כל המשימות'],['free','פנויות']];
+  bar.append(h('div',{className:'grp scope'},h('div',{className:'seg',role:'group','aria-label':'של מי'},
+    scopes.map(([k,n])=>h('button',{'aria-pressed':String(scope===k),onclick:()=>{scope=k;render()}},n,k==='free'&&loaded?h('span',{className:'n'},freeN):null)))))}
 
 const byStatus=(a,b)=>ORDER.indexOf(a.status)-ORDER.indexOf(b.status)||(a.num||0)-(b.num||0);
 function stateEl(glyph,title,text,btn){return h('div',{className:'state'},h('span',{className:'glyph'},ic(glyph)),h('b',null,title),text?h('span',null,text):null,btn||null)}
@@ -473,7 +478,8 @@ function renderMain(sc){const main=$('main');
   const list=sc.filter(t=>status==='all'||t.status===status).sort(byStatus);
   if(!list.length){
     const mine=isMember()&&scope==='mine';
-    if(mine&&!sc.length){main.replaceChildren(stateEl('inbox','אין לך משימות כרגע','משימה שתשויך אלייך תופיע כאן.',h('button',{className:'btn',onclick:()=>{scope='all';render()}},'הצגת כל המשימות')));return}
+    if(scope==='free'&&!sc.length){main.replaceChildren(stateEl('check','אין משימות פנויות','כל המשימות כבר אצל מישהו.',h('button',{className:'btn',onclick:()=>{scope='all';render()}},'הצגת כל המשימות')));return}
+    if(mine&&!sc.length){main.replaceChildren(stateEl('inbox','אין לך משימות כרגע','אפשר לקחת משימה מהפנויות.',h('button',{className:'btn',onclick:()=>{scope='free';render()}},'למשימות הפנויות')));return}
     main.replaceChildren(stateEl('check','אין כאן משימות',status==='done'?'עוד לא הושלמה אף משימה.':'אין משימות בסטטוס "'+STATUS[status].n+'".',h('button',{className:'btn',onclick:()=>{status='all';render()}},'הצגת הכול')));return}
   const cols=['מזהה','משימה','סטטוס','אחראית','דדליין','סוג','קובץ','תגובות'];if(owner)cols.push('גיטהאב');const DLC=4;
   main.replaceChildren(h('div',{className:'tbl-wrap'},h('table',null,
@@ -483,7 +489,9 @@ function renderMain(sc){const main=$('main');
         h('td',{className:'rh'},h('span',{className:'id'},tid(t))),
         h('td',null,h('span',{className:'t'},t.title||'ללא כותרת'),t.description?h('span',{className:'d'},t.description):null),
         h('td',null,tag(t.status)),
-        h('td',null,h('span',{className:'who'},av(t.assignee),memberName(t.assignee))),
+        h('td',null,t.assignee?h('span',{className:'who'},av(t.assignee),memberName(t.assignee))
+          :(isMember()&&me&&!preview&&t.status!=='done')?h('button',{className:'btn take',onclick:e=>{e.stopPropagation();take(t)}},'לקחת')
+          :h('span',{className:'free'},'פנויה')),
         h('td',{className:'dl'+(late?' is-late':'')},h('span',{className:'two'},
           dl?h('span',{className:late?'late':null},(late?'באיחור · ':'')+fmtLong(dl)):h('span',{className:late?'late':'nil'},late?'באיחור':'לא נבחר'),
           t.recDeadline?h('small',null,'מומלץ '+fmt(t.recDeadline)):null)),
@@ -535,7 +543,7 @@ function openNew(){if(!owner||!db)return;openId=null;
   const desc=h('textarea',{id:'n-desc',className:'dsc-in',placeholder:'מה צריך לעשות, ומה נחשב סיום','aria-label':'תיאור'});
   const radios=(name,items,first,multi)=>h('div',{className:'opts',role:multi?'group':'radiogroup'},items.map((it,i)=>h('label',{className:'opt'},
     h('input',{type:multi?'checkbox':'radio',name,value:it.v,checked:i===first}),h('span',{className:'plain'+(multi?' ty ty-'+(TYC[it.v]||'x'):'')},it.n))));
-  const asg=radios('n-as',MEMBERS.filter(m=>m.k!=='shaked').map(m=>({v:m.k,n:m.n,av:true})).concat([{v:'shaked',n:'שקד',av:true}]),-1);
+  const asg=radios('n-as',[{v:'',n:'פנויה'}].concat(MEMBERS.filter(m=>m.k!=='shaked').map(m=>({v:m.k,n:m.n,av:true})),[{v:'shaked',n:'שקד',av:true}]),0);
   const typ=radios('n-type',TYPES.map(x=>({v:x,n:x})),-1,true);
   const rec=h('input',{id:'n-rec',className:'inp',type:'date',style:'max-width:200px'});
   const prop=(k,hint,v)=>h('div',{className:'prop'},h('div',{className:'k'},h('span',null,k),hint?h('span',{className:'hint'},hint):null),h('div',{className:'v'},v));
@@ -551,7 +559,7 @@ function openNew(){if(!owner||!db)return;openId=null;
         closeModal();toast('הכרטיס נפתח')}catch(x){err.textContent='הכרטיס לא נשמר. נסה שוב בעוד רגע.';btn.disabled=false}}},
     title,desc,
     h('div',{className:'props'},
-      prop('אחראית',null,asg),
+      prop('אחראית','פנויה = מי שרוצה לוקח',asg),
       prop('סוג','אפשר כמה',typ),
       prop('דדליין מומלץ','היא בוחרת דדליין משלה',rec)));
   const foot=h('div',{className:'modal-f'},err.textContent?err:h('span',{className:'hint'},'אפשר לשנות הכול גם אחרי הפתיחה.'),h('div',{style:'display:flex;gap:8px'},h('button',{className:'btn ghost',type:'button',onclick:closeModal},'ביטול'),btn));
@@ -644,13 +652,17 @@ function drawTicket(){const t=tickets.find(x=>x.id===openId);if(!t){closeModal()
     !hasProof&&t.status!=='done'?h('span',{className:'hint'},'כדי לסמן הושלם, צרפו קודם קובץ או קישור.'):null));
   const prop=(k,v)=>h('div',{className:'prop'},h('span',{className:'k'},k),h('div',{className:'v'},v));
   if(owner&&canWrite){
-    const as=h('select',{id:'s-assignee',className:'inp'},h('option',{value:''},'לא שויך'),MEMBERS.map(m=>h('option',{value:m.k,selected:m.k===t.assignee},m.n)));
+    const as=h('select',{id:'s-assignee',className:'inp'},h('option',{value:''},'פנויה (בלי אחראית)'),MEMBERS.map(m=>h('option',{value:m.k,selected:m.k===t.assignee},m.n)));
     as.addEventListener('change',()=>upd(t.id,{assignee:as.value},'האחראית עודכנה'));
     const cur=typesOf(t);const ty=h('div',{className:'opts'},TYPES.map(x=>{const cb=h('input',{type:'checkbox',value:x,checked:cur.includes(x)});
       cb.addEventListener('change',()=>{const v=[...ty.querySelectorAll('input:checked')].map(i=>i.value);upd(t.id,{types:v,type:v[0]||''},'הסוג עודכן')});
       return h('label',{className:'opt'},cb,h('span',{className:'plain ty ty-'+(TYC[x]||'x')},x))}));
     side.push(prop('אחראית',as),prop('סוג',ty))}
-  else side.push(prop('אחראית',h('span',{className:'who'},av(t.assignee),memberName(t.assignee))),prop('סוג',typeChips(t)));
+  else{let aV;
+    if(!t.assignee&&t.status!=='done'&&!preview)aV=h('div',{style:'display:flex;flex-direction:column;gap:6px;align-items:flex-start'},h('span',{className:'free'},'פנויה'),h('button',{className:'btn',id:'s-take',onclick:()=>take(t)},ic('user'),'אני לוקח/ת את המשימה'));
+    else if(t.assignee===me&&t.status==='todo'&&!preview)aV=h('div',{style:'display:flex;flex-direction:column;gap:4px;align-items:flex-start'},h('span',{className:'who'},av(t.assignee),memberName(t.assignee)),h('button',{className:'linkish',style:'font-size:.76rem;font-weight:400;color:var(--muted)',onclick:()=>upd(t.id,{assignee:''},'המשימה חזרה לפנויות')},'החזרה לפנויות'));
+    else aV=h('span',{className:'who'},av(t.assignee),memberName(t.assignee));
+    side.push(prop('אחראית',aV),prop('סוג',typeChips(t)))}
   const dl=h('input',{id:'s-deadline',className:'inp',type:'date',value:t.deadline||'',disabled:!canWrite,'aria-label':'דדליין'});
   onDate(dl,t.deadline,v=>upd(t.id,{deadline:v},'הדדליין נשמר'));
   const later=t.deadline&&t.recDeadline&&t.deadline>t.recDeadline;
