@@ -301,16 +301,11 @@ td .d{color:var(--faint)}
 td .who{color:var(--ink-2)}
 .mmain h2{font-size:1.35rem;font-weight:700}
 .blk-h h4{font-weight:600}
-/* deadline column stands apart */
-:root{--dl:#FBF7E8;--dl-h:#F3ECD2;--dl-bd:#E6DCB8}
-th.dl{background:var(--dl-h);color:var(--ink);border-inline-start-color:var(--dl-bd)}
-td.dl{background:var(--dl);border-inline-start-color:var(--dl-bd)}
-td.dl .two>span:first-child{font-family:var(--f-head);font-weight:600;color:var(--ink);font-size:.88rem}
-td.dl .two>span.nil{font-weight:400;color:var(--faint);font-size:.83rem}
-td.dl small{color:var(--muted)}
-td.dl.is-late{background:#FDEBDD}
+/* header row: very faint tint */
+thead th{background:#EFF4F5;color:var(--ink);border-bottom-color:#D5E1E3}
+td.dl .two>span:first-child{font-weight:600;color:var(--ink)}
+td.dl .two>span.nil{font-weight:400;color:var(--faint)}
 td.dl.is-late .two>span:first-child{color:var(--doing)}
-tbody tr:hover td.dl{background:var(--dl-h)}
 </style>
 </head>
 <body>
