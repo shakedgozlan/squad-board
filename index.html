@@ -308,12 +308,13 @@ td.dl .two>span.nil{font-weight:400;color:var(--faint)}
 td.dl.is-late .two>span:first-child{color:var(--doing)}
 td .btn.take{padding:2px 10px;font-size:.76rem}
 .free{display:inline-flex;align-items:center;font-size:.74rem;color:var(--muted);border:1px dashed var(--line-2);padding:0 7px;line-height:1.7;white-space:nowrap}
-.dw{border:1px solid var(--line-2);border-inline-start:3px solid var(--ink);background:var(--soft);padding:10px 14px;display:flex;flex-direction:column;gap:4px}
-.dw-k{display:inline-flex;align-items:center;gap:6px;font-family:var(--f-head);font-size:.78rem;font-weight:600;color:var(--ink)}
+.dw{border:1px solid var(--dw-bd);border-inline-start:3px solid var(--dw-bar);background:var(--dw-bg);margin-top:6px;padding:10px 14px;display:flex;flex-direction:column;gap:4px}
+:root{--dw-bg:#FFF8D6;--dw-bd:#F0DE8C;--dw-bar:#D9A800;--dw-ink:#7A5B00}
+.dw-k{display:inline-flex;align-items:center;gap:6px;font-family:var(--f-head);font-size:.78rem;font-weight:700;color:var(--dw-ink)}
 .dw-k svg.i{width:14px;height:14px}
 .dw-v{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink);font-size:.92rem;line-height:1.55;font-weight:500}
 .dw-v.none{color:var(--muted);font-weight:400;font-size:.84rem}
-.dw-new{margin:0 22px 14px;border:1px solid var(--line-2);border-inline-start:3px solid var(--ink);background:var(--soft);padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.dw-new{margin:0 22px 14px;border:1px solid var(--dw-bd);border-inline-start:3px solid var(--dw-bar);background:var(--dw-bg);padding:10px 12px;display:flex;flex-direction:column;gap:6px}
 .dw-in{all:unset;box-sizing:border-box;width:100%;min-height:2.8em;font-size:.9rem;line-height:1.5;white-space:pre-wrap}
 .dw-in::placeholder{color:var(--faint)}
 </style>
@@ -599,8 +600,8 @@ function drawTicket(){const t=tickets.find(x=>x.id===openId);if(!t){closeModal()
   else{
     main.push(h('div',{className:'blk'},h('div',{className:'blk-h'},h('h2',null,t.title||'ללא כותרת'),
       owner&&canWrite?h('button',{className:'btn ghost',onclick:()=>{editing=true;drawTicket()}},ic('pencil'),'עריכה'):null),
-      h('div',{className:'dw'},h('span',{className:'dw-k'},ic('check'),'גמור כש'),t.doneWhen?h('div',{className:'dw-v'},t.doneWhen):h('div',{className:'dw-v none'},owner?'עוד לא נכתב. אפשר להוסיף בעריכה.':'עוד לא נכתב. אפשר לשאול את שקד בתגובות.')),
-      h('div',{className:'desc'+(t.description?'':' none')},t.description||'אין תיאור.')))}
+      h('div',{className:'desc'+(t.description?'':' none')},t.description||'אין תיאור.'),
+      h('div',{className:'dw'},h('span',{className:'dw-k'},ic('check'),'גמור כש'),t.doneWhen?h('div',{className:'dw-v'},t.doneWhen):h('div',{className:'dw-v none'},owner?'עוד לא נכתב. אפשר להוסיף בעריכה.':'עוד לא נכתב. אפשר לשאול את שקד בתגובות.'))))}
 
   const att=h('div',{className:'attach'+(hasProof?' has':'')});
   if(t.proof&&t.proof.path){const isImg=/^image\//.test(t.proof.type||'');const img=isImg?h('img',{alt:''}):null;
