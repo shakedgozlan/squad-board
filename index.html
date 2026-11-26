@@ -350,7 +350,7 @@ function setPreview(k){preview=k;if(k){owner=false;me=k;meLocked=true;scope='min
 const SB_URL='https://urnphfbgzkoxaemfhwtn.supabase.co';
 const SB_KEY='sb_publishable_3A3jkfrNNt4tTxLkZ2lwvA_LPvdqvwp';
 const sb=window.supabase.createClient(SB_URL,SB_KEY);
-let db=null,assets=null,owner=false,tickets=[],loaded=false,openId=null,unsubC=null,comments=[],editing=false,ghUser='';
+let db=null,assets=null,owner=false,tickets=[],loaded=false,openId=null,unsubC=null,comments=[],editing=false;
 let me='',meLocked=true,scope=null,status='all';
 const ts=v=>v?Date.parse(v):0;
 function fromRow(r){return{id:r.id,num:r.num,title:r.title,description:r.description||'',assignee:r.assignee||'',types:r.types||[],status:r.status,
@@ -386,9 +386,8 @@ $('newBtn').addEventListener('click',()=>openNew());
 
 function renderWho(){
   const box=$('me-box');
-  const nm=realOwner?'שקד · עורך':memberName(realOwner?'shaked':me);
-  box.replaceChildren(h('label',null,ghUser?'@'+ghUser:'מחובר/ת'),h('span',{className:'fixed',style:'display:block'},realOwner?'שקד · עורך':nm),
-    h('button',{className:'out',onclick:async()=>{await sb.auth.signOut();location.reload()}},'יציאה'))
+  box.replaceChildren(h('label',null,'נכנסת בתור'),h('span',{className:'fixed',style:'display:block'},realOwner?'שקד · עורך':memberName(me)),
+    h('button',{className:'out',onclick:()=>{try{localStorage.removeItem(LS)}catch(e){}location.hash='';location.reload()}},'החלפת שם'))
   $('me-av').replaceChildren(av(owner?'shaked':me,true))}
 
 function render(){
@@ -643,25 +642,25 @@ function drawTicket(){const t=tickets.find(x=>x.id===openId);if(!t){closeModal()
   if(active){const el=document.getElementById(active);if(el&&!el.disabled)el.focus({preventScroll:true})}}
 
 /* boot */
-function gate(kind){const g=$('gate');$('app').hidden=true;g.hidden=false;
+const LS='sq2-me';
+function gate(){const g=$('gate');$('app').hidden=true;g.hidden=false;
   const hd=h('div',{className:'hd'},h('span',{className:'mark',style:'width:26px;height:26px;border:1px solid var(--line-2);display:grid;place-items:center;background:var(--white)'},ic('grid')),h('div',null,h('b',{style:'font-family:var(--f-head);font-weight:500;font-size:.88rem;display:block'},'פיצ׳ר מילואים'),h('small',{style:'color:var(--muted);font-size:.76rem'},'משימות')));
-  let bd;
-  if(kind==='out')bd=h('div',{className:'bd'},h('h1',null,'כניסה ללוח המשימות'),h('p',null,'נכנסים עם חשבון הגיטהאב שלכם. רק חברי החוליה יכולים להיכנס.'),
-    h('button',{className:'btn cta',onclick:()=>sb.auth.signInWithOAuth({provider:'github',options:{redirectTo:location.origin+location.pathname}})},ic('git'),'כניסה עם GitHub'));
-  else bd=h('div',{className:'bd'},h('h1',null,'החשבון הזה לא ברשימת החוליה'),h('p',null,'נכנסת עם @'+(ghUser||'?')+'. אם זו טעות, שלחו לשקד את שם המשתמש שלכם בגיטהאב.'),
-    h('button',{className:'btn',onclick:async()=>{await sb.auth.signOut();location.reload()}},'יציאה וכניסה עם חשבון אחר'));
+  const bd=h('div',{className:'bd'},h('h1',null,'מי נכנס/ת?'),h('p',null,'בוחרים את השם פעם אחת. הדפדפן יזכור אותו.'),
+    h('div',{style:'display:flex;flex-direction:column;gap:6px'},MEMBERS.map(m=>h('button',{className:'btn',style:'justify-content:flex-start;gap:10px',onclick:()=>start(m.k)},av(m.k),m.n))));
   g.replaceChildren(h('div',{className:'box'},hd,bd))}
-(async()=>{
-  const{data:{session}}=await sb.auth.getSession();
-  if(!session){gate('out');return}
-  const md=session.user.user_metadata||{};ghUser=md.user_name||md.preferred_username||'';
-  const{data:who,error}=await sb.rpc('whoami');
-  if(error||!who||!who.length){gate('nolist');return}
+async function start(k){
+  try{localStorage.setItem(LS,k)}catch(e){}
   $('gate').hidden=true;$('app').hidden=false;
-  db=true;assets=true;me=who[0].key;owner=who[0].role==='owner';realOwner=owner;scope=null;
+  db=true;assets=true;me=k;owner=k==='shaked';realOwner=owner;scope=null;
   render();
   try{await loadTickets()}catch(e){loaded=true;render();$('banner').append(h('div',{className:'banner'},ic('alert'),'אי אפשר לטעון את הלוח כרגע. רעננו את הדף מאוחר יותר.'))}
   sb.channel('tickets').on('postgres_changes',{event:'*',schema:'public',table:'tickets'},()=>loadTickets().catch(()=>{})).subscribe();
+}
+(()=>{
+  const fromHash=decodeURIComponent((location.hash||'').slice(1));
+  let saved='';try{saved=localStorage.getItem(LS)||''}catch(e){}
+  const k=mem(fromHash)?fromHash:(mem(saved)?saved:'');
+  if(k)start(k);else gate();
 })();
 })();
 </script>
