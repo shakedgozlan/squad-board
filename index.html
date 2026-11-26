@@ -287,6 +287,30 @@ textarea.inp{min-height:96px;resize:vertical;line-height:1.55}
 .me .out{all:unset;cursor:pointer;font-size:.72rem;color:var(--muted);text-decoration:underline;text-underline-offset:3px}
 .me .out:hover{color:var(--ink)}
 .file button.linkish{font-size:.84rem;text-align:start;overflow-wrap:anywhere}
+
+/* hierarchy pass */
+.title-row h1{font-size:1.55rem;font-weight:700;letter-spacing:-.01em;line-height:1.2}
+.title-row p{font-size:.84rem;color:var(--muted)}
+.stat .k{font-weight:500;color:var(--ink-2)}
+.stat .v{font-size:1.75rem;font-weight:700}
+.logo b{font-weight:700}
+th{font-weight:600;color:var(--ink-2)}
+td{color:var(--muted)}
+td .t{font-family:var(--f-head);font-size:.92rem;font-weight:600;color:var(--ink)}
+td .d{color:var(--faint)}
+td .who{color:var(--ink-2)}
+.mmain h2{font-size:1.35rem;font-weight:700}
+.blk-h h4{font-weight:600}
+/* deadline column stands apart */
+:root{--dl:#FBF7E8;--dl-h:#F3ECD2;--dl-bd:#E6DCB8}
+th.dl{background:var(--dl-h);color:var(--ink);border-inline-start-color:var(--dl-bd)}
+td.dl{background:var(--dl);border-inline-start-color:var(--dl-bd)}
+td.dl .two>span:first-child{font-family:var(--f-head);font-weight:600;color:var(--ink);font-size:.88rem}
+td.dl .two>span.nil{font-weight:400;color:var(--faint);font-size:.83rem}
+td.dl small{color:var(--muted)}
+td.dl.is-late{background:#FDEBDD}
+td.dl.is-late .two>span:first-child{color:var(--doing)}
+tbody tr:hover td.dl{background:var(--dl-h)}
 </style>
 </head>
 <body>
@@ -353,6 +377,9 @@ const sb=window.supabase.createClient(SB_URL,SB_KEY);
 let db=null,assets=null,owner=false,tickets=[],loaded=false,openId=null,unsubC=null,comments=[],editing=false;
 let me='',meLocked=true,scope=null,status='all';
 const ts=v=>v?Date.parse(v):0;
+function onDate(el,orig,save){let done=false;const go=()=>{const v=el.value||'';if(v===(orig||''))return;
+  if(v&&(+v.slice(0,4)<2024||+v.slice(0,4)>2100))return;orig=v;save(v)};
+  el.addEventListener('blur',go);el.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();go()}})}
 function fromRow(r){return{id:r.id,num:r.num,title:r.title,description:r.description||'',assignee:r.assignee||'',types:r.types||[],status:r.status,
   recDeadline:r.rec_deadline||'',deadline:r.deadline||'',createdAt:ts(r.created_at),startedAt:ts(r.started_at),doneAt:ts(r.done_at),
   cmtCount:r.cmt_count||0,proof:r.proof||null,proofLink:r.proof_link||'',ghFile:r.gh_file||null,github:!!r.github}}
@@ -449,16 +476,16 @@ function renderMain(sc){const main=$('main');
     const mine=isMember()&&scope==='mine';
     if(mine&&!sc.length){main.replaceChildren(stateEl('inbox','אין לך משימות כרגע','משימה שתשויך אלייך תופיע כאן.',h('button',{className:'btn',onclick:()=>{scope='all';render()}},'הצגת כל המשימות')));return}
     main.replaceChildren(stateEl('check','אין כאן משימות',status==='done'?'עוד לא הושלמה אף משימה.':'אין משימות בסטטוס "'+STATUS[status].n+'".',h('button',{className:'btn',onclick:()=>{status='all';render()}},'הצגת הכול')));return}
-  const cols=['מזהה','משימה','סטטוס','אחראית','דדליין','סוג','קובץ','תגובות'];if(owner)cols.push('גיטהאב');
+  const cols=['מזהה','משימה','סטטוס','אחראית','דדליין','סוג','קובץ','תגובות'];if(owner)cols.push('גיטהאב');const DLC=4;
   main.replaceChildren(h('div',{className:'tbl-wrap'},h('table',null,
-    h('thead',null,h('tr',null,cols.map(x=>h('th',{scope:'col'},x)))),
+    h('thead',null,h('tr',null,cols.map((x,i)=>h('th',{scope:'col',className:i===DLC?'dl':null},x)))),
     h('tbody',null,list.map(t=>{const dl=t.deadline,late=isLate(t);
       return h('tr',{className:t.status==='done'?'is-done':null,tabIndex:0,onclick:()=>openTicket(t.id),onkeydown:e=>{if(e.key==='Enter')openTicket(t.id)}},
         h('td',{className:'rh'},h('span',{className:'id'},tid(t))),
         h('td',null,h('span',{className:'t'},t.title||'ללא כותרת'),t.description?h('span',{className:'d'},t.description):null),
         h('td',null,tag(t.status)),
         h('td',null,h('span',{className:'who'},av(t.assignee),memberName(t.assignee))),
-        h('td',null,h('span',{className:'two'},
+        h('td',{className:'dl'+(late?' is-late':'')},h('span',{className:'two'},
           dl?h('span',{className:late?'late':null},(late?'באיחור · ':'')+fmtLong(dl)):h('span',{className:late?'late':'nil'},late?'באיחור':'לא נבחר'),
           t.recDeadline?h('small',null,'מומלץ '+fmt(t.recDeadline)):null)),
         h('td',null,typeChips(t)),
@@ -623,12 +650,12 @@ function drawTicket(){const t=tickets.find(x=>x.id===openId);if(!t){closeModal()
     side.push(prop('אחראית',as),prop('סוג',ty))}
   else side.push(prop('אחראית',h('span',{className:'who'},av(t.assignee),memberName(t.assignee))),prop('סוג',typeChips(t)));
   const dl=h('input',{id:'s-deadline',className:'inp',type:'date',value:t.deadline||'',disabled:!canWrite,'aria-label':'דדליין'});
-  dl.addEventListener('change',()=>upd(t.id,{deadline:dl.value||''},'הדדליין נשמר'));
+  onDate(dl,t.deadline,v=>upd(t.id,{deadline:v},'הדדליין נשמר'));
   const later=t.deadline&&t.recDeadline&&t.deadline>t.recDeadline;
   side.push(prop('דדליין',h('div',null,dl,h('div',{className:'rec'},t.recDeadline?('מומלץ: '+fmtLong(t.recDeadline)+(later?'. נבחר מאוחר יותר.':'')):'אין דדליין מומלץ'),
     isLate(t)?h('div',{className:'rec late'},'עבר הדדליין'):null)));
   if(owner&&canWrite){const rc=h('input',{id:'s-rec',className:'inp',type:'date',value:t.recDeadline||'','aria-label':'דדליין מומלץ'});
-    rc.addEventListener('change',()=>upd(t.id,{recDeadline:rc.value||''},'הדדליין המומלץ עודכן'));side.push(prop('מומלץ',rc))}
+    onDate(rc,t.recDeadline,v=>upd(t.id,{recDeadline:v},'הדדליין המומלץ עודכן'));side.push(prop('מומלץ',rc))}
   side.push(h('div',{className:'meta-foot'},t.createdAt?h('span',null,'נפתח ב־'+new Date(t.createdAt).toLocaleDateString('he-IL')):null,
     t.doneAt&&t.status==='done'?h('span',null,'הושלם ב־'+new Date(t.doneAt).toLocaleDateString('he-IL')):null,t.github?h('span',{style:'color:var(--ink);font-weight:600'},'עלה לגיטהאב'):null));
   if(owner&&canWrite){const ds=h('div',{style:'padding:0 10px 12px'});ds.append(h('button',{className:'btn del',onclick:()=>{ds.replaceChildren(
