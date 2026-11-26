@@ -1,0 +1,669 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>משימות · פיצ׳ר מילואים</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700&family=Assistant:wght@400;500;600;700&display=swap">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<style>
+/* Layout: a ruled sheet. Sidebar on the right (RTL), then one canvas: title, a joined strip of four counts, a filter bar and one table that holds every task. Zero radius, hairline grid, no gaps between cells. Color lives only in the three status tags (and the confetti). Light mode by choice. */
+:root{
+  color-scheme:light;
+  --page:#F4F4F5; --white:#FFFFFF; --soft:#FAFAFA; --fill:#F4F4F5;
+  --ink:#18181B; --ink-2:#3F3F46; --muted:#71717A; --faint:#A1A1AA;
+  --line:#E4E4E7; --line-2:#D4D4D8;
+  --todo:#1572B6; --todo-bg:#E2F0FB; --todo-bd:#A9D2F0;
+  --doing:#B85410; --doing-bg:#FDE9D7; --doing-bd:#F2BF92;
+  --done:#1B7F45; --done-bg:#DFF3E6; --done-bd:#9FD6B5;
+  --f-head:"Heebo",system-ui,sans-serif;
+  --f-body:"Assistant","Heebo",system-ui,sans-serif;
+}
+*{box-sizing:border-box;border-radius:0}
+[hidden]{display:none!important}
+#win:empty{display:none}
+html,body{background:var(--page);color:var(--ink);margin:0}
+body{font-family:var(--f-body);font-size:14px;line-height:1.5;font-variant-numeric:tabular-nums}
+h1,h2,h3,h4{font-family:var(--f-head);margin:0;text-wrap:balance}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+
+/* shell */
+.shell{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh;max-width:1440px;margin:0 auto;
+  padding-block:16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+aside.side{background:var(--soft);border:1px solid var(--line-2);border-inline-end:0;display:flex;flex-direction:column;min-width:0}
+.canvas{background:var(--white);border:1px solid var(--line-2);min-width:0;display:flex;flex-direction:column}
+
+.logo{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.logo .mark{width:26px;height:26px;border:1px solid var(--line-2);background:var(--white);display:grid;place-items:center;color:var(--ink-2)}
+.logo .mark svg{width:14px;height:14px}
+.logo b{display:block;font-family:var(--f-head);font-weight:500;font-size:.88rem;line-height:1.25}
+.logo small{color:var(--muted);font-size:.76rem}
+.side-h{font-size:.72rem;color:var(--muted);padding:14px 16px 6px;font-weight:600}
+.team{display:flex;flex-direction:column;border-top:1px solid var(--line)}
+.team .m{display:flex;align-items:center;gap:9px;padding:7px 16px;font-size:.84rem;color:var(--ink-2);border-bottom:1px solid var(--line)}
+.team button.m{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:9px;padding:7px 16px;font-size:.84rem;color:var(--ink-2);border-bottom:1px solid var(--line);cursor:pointer}
+.team button.m:hover{background:var(--white)}
+.team button.m:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+.team .m.is-me{background:var(--white);color:var(--ink);font-weight:500}
+.team .m span:last-child{margin-inline-start:auto;color:var(--faint);font-size:.74rem;font-weight:400}
+.me{margin-top:auto;display:flex;align-items:center;gap:10px;padding:12px 16px;border-top:1px solid var(--line);background:var(--white)}
+.me label{font-size:.72rem;color:var(--muted);display:block;line-height:1.2}
+.me select{all:unset;cursor:pointer;font-weight:500;font-family:var(--f-head);font-size:.86rem;width:100%}
+.me select:focus-visible{outline:2px solid var(--ink)}
+.me .fixed{font-weight:500;font-family:var(--f-head);font-size:.86rem}
+
+/* avatars */
+.av{width:22px;height:22px;border-radius:50%;display:inline-grid;place-items:center;font-size:.68rem;font-weight:500;font-family:var(--f-head);flex:none;
+  background:var(--fill);color:var(--ink-2);box-shadow:inset 0 0 0 1px var(--line-2);aspect-ratio:1/1;overflow:hidden;line-height:1;align-self:center}
+.av svg.i{width:12px;height:12px;display:block}
+.av.lg{width:28px;height:28px;font-size:.75rem}
+.av.none{color:var(--muted)}
+#me-av{display:flex}
+.cmt .av,.compose .av{align-self:start}
+
+/* content */
+.content{padding:28px 28px 40px;display:flex;flex-direction:column;gap:20px}
+.title-row{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px}
+.title-row h1{font-size:1.2rem;font-weight:500}
+.title-row p{margin:2px 0 0;color:var(--muted);font-size:.84rem}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line-2);background:var(--white);color:var(--ink-2);padding:5px 11px;cursor:pointer;font-weight:500;font-size:.8rem;white-space:nowrap;transition:background .12s,border-color .12s}
+.btn:hover{background:var(--fill)}
+.btn svg.i{width:14px;height:14px}
+.btn.cta{background:var(--ink);color:var(--white);border-color:var(--ink)}
+.btn.cta:hover{background:#27272A}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn.ghost:hover{background:var(--fill)}
+.btn.icon{padding:5px}
+.btn.del{border-color:transparent;background:transparent;color:var(--muted);padding-inline:6px}
+.btn.del:hover{color:var(--ink);background:var(--fill)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.linkish{all:unset;cursor:pointer;color:var(--ink);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line-2);font-weight:500}
+.linkish:hover{text-decoration-color:var(--ink)}
+
+/* count strip: four joined cells */
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--line-2);background:var(--line);gap:1px}
+@media (max-width:700px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stat{background:var(--white);padding:10px 14px 12px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.stat .k{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:.76rem}
+.stat .v{font-family:var(--f-head);font-size:1.4rem;font-weight:400;line-height:1.15;color:var(--ink)}
+.stat .sub{font-size:.72rem;color:var(--faint)}
+.sq{width:7px;height:7px;flex:none;display:inline-block}
+
+/* sheet: filter bar + table in one ruled block */
+.sheet{border:1px solid var(--line-2);background:var(--white);min-width:0}
+.bar{display:flex;flex-wrap:wrap;align-items:stretch;justify-content:space-between;border-bottom:1px solid var(--line-2);background:var(--soft)}
+.bar .grp{display:flex;align-items:stretch}
+.seg{display:flex;align-items:stretch}
+.seg button{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:6px;padding:7px 14px;font-size:.8rem;color:var(--muted);cursor:pointer;border-inline-end:1px solid var(--line);white-space:nowrap}
+.seg button:hover{color:var(--ink);background:var(--white)}
+.seg button:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+.seg button[aria-pressed="true"]{background:var(--white);color:var(--ink);font-weight:500;box-shadow:inset 0 -2px 0 var(--ink)}
+.seg .n{font-size:.72rem;color:var(--faint);font-weight:400}
+.bar .scope .seg button:first-child{border-inline-start:0}
+.bar .scope{border-inline-start:1px solid var(--line)}
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:900px}
+th{font-family:var(--f-head);font-size:.72rem;font-weight:500;color:var(--muted);text-align:start;padding:7px 12px;background:var(--soft);border-bottom:1px solid var(--line-2);border-inline-start:1px solid var(--line);white-space:nowrap}
+td{padding:9px 12px;border-bottom:1px solid var(--line);border-inline-start:1px solid var(--line);vertical-align:top;font-size:.83rem;color:var(--ink-2)}
+th:first-child,td:first-child{border-inline-start:0}
+tbody tr:last-child td{border-bottom:0}
+tbody tr{cursor:pointer}
+tbody tr:hover td{background:#FCFCFC}
+tbody tr:hover td.rh{background:var(--fill)}
+tbody tr:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+td.rh{background:var(--soft);width:76px}
+td .t{color:var(--ink);font-weight:500;display:block;line-height:1.4}
+td .d{color:var(--muted);font-size:.76rem;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;max-width:46ch;margin-top:1px}
+tr.is-done td .t{color:var(--muted)}
+td .who{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+td .two{display:flex;flex-direction:column;gap:1px;white-space:nowrap}
+td .two small{font-size:.72rem;color:var(--faint)}
+.nil{color:var(--faint)}
+.id{font-size:.72rem;color:var(--muted);direction:ltr;unicode-bidi:isolate;font-weight:500;letter-spacing:.02em}
+.inline{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.inline svg.i{width:13px;height:13px}
+.late{color:var(--ink);font-weight:600}
+.foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center;padding:8px 12px;border-top:1px solid var(--line-2);background:var(--soft);font-size:.74rem;color:var(--muted)}
+
+/* states */
+.state{padding:44px 20px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+.state .glyph{width:36px;height:36px;border:1px solid var(--line-2);display:grid;place-items:center;color:var(--muted);background:var(--white)}
+.state b{font-family:var(--f-head);font-weight:500;font-size:.92rem;color:var(--ink)}
+.state span{color:var(--muted);font-size:.82rem;max-width:42ch}
+.state .btn{margin-top:6px}
+.win{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 14px;border:1px solid var(--done-bd);background:var(--done-bg);color:var(--done);font-size:.84rem}
+.win b{font-family:var(--f-head);font-weight:600}
+.win svg{color:var(--done)}
+
+/* tags: squared, tinted, with a solid square marker */
+.tag{display:inline-flex;align-items:center;gap:6px;font-size:.72rem;font-weight:600;padding:1px 7px;white-space:nowrap;line-height:1.6;border:1px solid}
+.tag .sq{width:6px;height:6px}
+.tag.todo{color:var(--todo);background:var(--todo-bg);border-color:var(--todo-bd)} .tag.todo .sq{background:var(--todo)}
+.tag.doing{color:var(--doing);background:var(--doing-bg);border-color:var(--doing-bd)} .tag.doing .sq{background:var(--doing)}
+.tag.done{color:var(--done);background:var(--done-bg);border-color:var(--done-bd)} .tag.done .sq{background:var(--done)}
+.chip{display:inline-flex;align-items:center;font-size:.72rem;padding:0 6px;border:1px solid var(--line);color:var(--ink-2);background:var(--white);white-space:nowrap}
+
+/* modal */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.32);z-index:20}
+.modal{position:fixed;z-index:21;inset:0;margin:auto;width:min(980px,calc(100% - 32px));height:min(86vh,800px);background:var(--white);border:1px solid var(--line-2);
+  box-shadow:0 24px 64px rgba(0,0,0,.18);display:flex;flex-direction:column;overflow:hidden}
+.modal.narrow{width:min(640px,calc(100% - 32px));height:fit-content;max-height:min(86vh,760px)}
+@media (max-width:700px){.modal,.modal.narrow{width:100%;height:100%;max-height:none;border:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}}
+.modal-h{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 20px 6px 10px;border-bottom:1px solid var(--line-2);background:var(--soft)}
+.modal-h .crumb{display:flex;align-items:center;gap:8px;font-size:.78rem;color:var(--muted)}
+.modal-b{flex:1;overflow-y:auto;display:grid;grid-template-columns:minmax(0,1fr) 320px}
+@media (max-width:860px){.modal-b{grid-template-columns:minmax(0,1fr)}}
+.modal-f{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 20px;border-top:1px solid var(--line-2);background:var(--soft)}
+.mmain{padding:22px 24px 32px;display:flex;flex-direction:column;gap:24px;min-width:0}
+.mside{border-inline-start:1px solid var(--line-2);background:var(--soft);display:flex;flex-direction:column}
+@media (max-width:860px){.mside{border-inline-start:0;border-top:1px solid var(--line-2)}}
+.mmain h2{font-size:1.12rem;font-weight:500;line-height:1.35;overflow-wrap:anywhere}
+.blk{display:flex;flex-direction:column;gap:10px}
+.blk-h{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:28px}
+.blk-h h4{display:flex;align-items:center;gap:7px;font-size:.82rem;font-weight:500}
+.blk-h h4 svg{color:var(--muted)}
+.desc{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink-2);line-height:1.65;font-size:.88rem}
+.desc.none{color:var(--faint)}
+.attach{border:1px dashed var(--line-2);padding:18px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;background:var(--soft)}
+.attach.has{border-style:solid;background:var(--white);align-items:stretch;text-align:start;padding:12px}
+.attach .up{width:32px;height:32px;border:1px solid var(--line-2);display:grid;place-items:center;background:var(--white);color:var(--ink-2)}
+.attach .up-t b{font-family:var(--f-head);font-weight:500;font-size:.84rem;display:block}
+.file{display:flex;align-items:center;gap:12px;min-width:0;padding:6px}
+.file img{width:56px;height:56px;object-fit:cover;flex:none;background:var(--fill)}
+.file .fi{width:40px;height:40px;border:1px solid var(--line-2);display:grid;place-items:center;flex:none;color:var(--ink-2)}
+.file a{color:var(--ink);font-weight:500;font-size:.84rem;overflow-wrap:anywhere;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line-2)}
+.attach .acts{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;width:100%}
+.attach.has .acts{justify-content:flex-start;border-top:1px solid var(--line);padding-top:12px}
+.inp{padding:6px 10px;font-size:.85rem;border:1px solid var(--line-2);background:var(--white);width:100%}
+.inp:focus{outline:none;border-color:var(--ink)}
+textarea.inp{min-height:96px;resize:vertical;line-height:1.55}
+.linkbox{display:flex;gap:8px;flex:1;min-width:220px;max-width:440px}
+.ghrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;width:100%;padding-top:10px;border-top:1px solid var(--line)}
+.attach.has .ghrow{justify-content:flex-start}
+.ghl{display:inline-flex;align-items:center;gap:6px;font-size:.78rem;color:var(--ink-2);font-weight:500}
+.gh-file .fi{color:var(--ink)}
+/* type chips: neon glow, one hue per type */
+.chip.ty{font-weight:500;border-color:var(--tc);color:var(--tt);background:var(--tb)}
+.ty-c{--tc:#EBCFDD;--tt:#9C5A7C;--tb:#FBF1F6}
+.ty-r{--tc:#D8D1EE;--tt:#6E62A0;--tb:#F4F1FA}
+.ty-d{--tc:#C6E2E4;--tt:#4B8A90;--tb:#EDF6F7}
+.opt input:checked+span.ty{border-color:var(--tt);color:var(--tt);background:var(--tb)}
+.amode{display:flex;border:1px solid var(--line-2);align-self:flex-start;background:var(--white)}
+.amode button{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;padding:5px 12px;font-size:.78rem;color:var(--muted);border-inline-start:1px solid var(--line-2)}
+.amode button:first-child{border-inline-start:0}
+.amode button[aria-pressed="true"]{background:var(--fill);color:var(--ink);font-weight:500}
+.amode button:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+.amode svg.i{width:13px;height:13px}
+.hint{font-size:.74rem;color:var(--faint)}
+.err{color:var(--ink);font-size:.8rem;font-weight:500}
+.err:empty{display:none}
+
+/* ticket side panel: ruled property rows */
+.prop{display:grid;grid-template-columns:84px minmax(0,1fr);border-bottom:1px solid var(--line)}
+.prop .k{font-size:.74rem;color:var(--muted);padding:10px 12px 10px 0;padding-inline-start:16px;border-inline-end:1px solid var(--line)}
+.prop .v{min-width:0;font-size:.84rem;padding:7px 12px;background:var(--white)}
+.prop .inp{padding:4px 8px}
+.prop .who{display:inline-flex;align-items:center;gap:8px}
+.rec{font-size:.72rem;color:var(--muted);margin-top:4px}
+.stseg{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--line-2)}
+.stseg button{all:unset;box-sizing:border-box;text-align:center;padding:6px 4px;font-weight:500;font-size:.76rem;color:var(--muted);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;border-inline-start:1px solid var(--line-2);background:var(--white)}
+.stseg button:first-child{border-inline-start:0}
+.stseg button:hover:not([disabled]):not(.on){background:var(--fill);color:var(--ink)}
+.stseg button:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+.stseg button[disabled]{cursor:not-allowed;opacity:.45}
+.stseg .sq{width:6px;height:6px;background:currentColor}
+.stseg button.on.todo{background:var(--todo-bg);color:var(--todo)}
+.stseg button.on.doing{background:var(--doing-bg);color:var(--doing)}
+.stseg button.on.done{background:var(--done-bg);color:var(--done)}
+.side-pad{padding:14px 16px;display:flex;flex-direction:column;gap:8px;border-bottom:1px solid var(--line)}
+.side-pad .lbl{font-size:.74rem;color:var(--muted)}
+.meta-foot{font-size:.72rem;color:var(--muted);display:flex;flex-direction:column;gap:2px;padding:12px 16px}
+.confirm{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;background:var(--white);border:1px solid var(--line-2);font-size:.86rem;margin:0 16px 16px}
+
+/* new ticket form */
+.nf{display:flex;flex-direction:column}
+.nf .ttl-in{all:unset;box-sizing:border-box;width:100%;font-family:var(--f-head);font-size:1.15rem;font-weight:500;padding:18px 22px 6px}
+.nf .ttl-in::placeholder{color:var(--faint)}
+.nf .dsc-in{all:unset;box-sizing:border-box;width:100%;min-height:88px;font-size:.88rem;line-height:1.6;padding:4px 22px 18px;color:var(--ink-2);white-space:pre-wrap}
+.nf .dsc-in::placeholder{color:var(--faint)}
+.nf .ttl-in:focus-visible,.nf .dsc-in:focus-visible{outline:none}
+.modal.narrow .modal-b{flex:0 1 auto}
+.props{border-top:1px solid var(--line-2)}
+.props .prop{grid-template-columns:120px minmax(0,1fr)}
+.props .prop .k{padding-block:12px;display:flex;flex-direction:column;gap:2px}
+.props .prop .v{padding:9px 12px}
+.opts{display:flex;flex-wrap:wrap;gap:6px}
+.opt{position:relative;display:inline-flex}
+.opt input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.opt span{display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 8px;border:1px solid var(--line-2);font-size:.8rem;color:var(--ink-2);background:var(--white)}
+.opt span.plain{padding-inline:10px}
+.opt input:checked+span{border-color:var(--ink);color:var(--ink);background:var(--fill);font-weight:500}
+.opt input:focus-visible+span{outline:2px solid var(--ink);outline-offset:1px}
+.opt .av{width:18px;height:18px;font-size:.6rem}
+
+/* comments */
+.comments{display:flex;flex-direction:column;gap:16px}
+.cmt{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px}
+.cmt .by{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:.74rem;color:var(--muted)}
+.cmt .by b{color:var(--ink);font-family:var(--f-head);font-weight:500;font-size:.8rem}
+.cmt .q{font-size:.68rem;font-weight:500;padding:0 6px;border:1px solid var(--line-2);color:var(--ink-2)}
+.cmt p{margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink-2);font-size:.86rem}
+.compose{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px}
+.compose .row{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:8px}
+.check{display:inline-flex;align-items:center;gap:6px;font-size:.8rem;color:var(--ink-2);cursor:pointer}
+.check input{accent-color:#3F3F46;width:14px;height:14px}
+
+.banner{display:flex;align-items:center;gap:10px;padding:9px 14px;border:1px solid var(--line-2);background:var(--soft);font-size:.82rem;color:var(--ink-2)}
+.banner svg{color:var(--muted)}
+#banner:empty{display:none}
+.toast{position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 24px);left:50%;transform:translateX(-50%);background:var(--white);color:var(--ink-2);border:1px solid var(--line-2);padding:7px 14px;z-index:30;font-size:.82rem;box-shadow:0 8px 24px rgba(0,0,0,.14)}
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:40}
+@media (prefers-reduced-motion:no-preference){.modal{animation:pop .14s ease-out}@keyframes pop{from{transform:translateY(6px);opacity:.6}to{transform:none;opacity:1}}}
+
+/* phone */
+@media (max-width:860px){
+  .shell{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr;padding:0}
+  aside.side{border:0;border-bottom:1px solid var(--line-2);flex-direction:row;flex-wrap:wrap;align-items:stretch}
+  .logo{border-bottom:0;flex:1;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+  .team-wrap{display:none}
+  .me{margin-top:0;border-top:0;border-inline-start:1px solid var(--line);background:transparent;padding-inline:16px;max-width:52%}
+  .canvas{border:0}
+  .content{padding-block:20px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+}
+
+/* sign-in gate */
+.gate{min-height:100vh;display:grid;place-items:center;padding:24px}
+.gate .box{width:min(380px,100%);border:1px solid var(--line-2);background:var(--white)}
+.gate .box .hd{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line);background:var(--soft)}
+.gate .box .bd{padding:22px 18px 20px;display:flex;flex-direction:column;gap:12px}
+.gate h1{font-size:1.05rem;font-weight:500}
+.gate p{margin:0;color:var(--muted);font-size:.84rem}
+.gate .btn.cta{justify-content:center;padding:8px 12px;font-size:.85rem}
+.me .out{all:unset;cursor:pointer;font-size:.72rem;color:var(--muted);text-decoration:underline;text-underline-offset:3px}
+.me .out:hover{color:var(--ink)}
+.file button.linkish{font-size:.84rem;text-align:start;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+
+<div class="gate" id="gate" hidden></div>
+<div class="shell" id="app" dir="rtl" lang="he" hidden>
+  <aside class="side" aria-label="צוות">
+    <div class="logo"><span class="mark" id="mark"></span><div><b>פיצ׳ר מילואים</b><small>משימות</small></div></div>
+    <div class="team-wrap"><div class="side-h" id="team-h">הצוות</div><div class="team" id="team"></div></div>
+    <div class="me"><span id="me-av"></span><div style="flex:1;min-width:0" id="me-box"></div></div>
+  </aside>
+  <main class="canvas">
+    <div class="content">
+      <div class="title-row"><div><h1>משימות</h1><p id="summary">טוען…</p></div><button class="btn cta" id="newBtn" hidden></button></div>
+      <div id="banner"></div>
+      <div class="stats" id="stats"></div>
+      <div id="win"></div>
+      <section class="sheet" aria-label="טבלת משימות"><div class="bar" id="bar"></div><div id="main"></div><div id="foot"></div></section>
+    </div>
+  </main>
+</div>
+<div id="layer"></div>
+
+<script>
+(function(){
+const ICONS={
+ grid:'<path d="M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18"/>',
+ check:'<circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
+ plus:'<path d="M5 12h14M12 5v14"/>',
+ x:'<path d="M18 6 6 18M6 6l12 12"/>',
+ cal:'<rect x="3" y="4.5" width="18" height="17"/><path d="M16 2.5v4M8 2.5v4M3 10h18"/>',
+ alert:'<circle cx="12" cy="12" r="9"/><path d="M12 8v4.5M12 16h.01"/>',
+ clip:'<path d="m21 11-8.5 8.5a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6L15 6.5"/>',
+ msg:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+ link:'<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7L11.8 5.2"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
+ upload:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/>',
+ trash:'<path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+ file:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>',
+ text:'<path d="M4 6h16M4 12h16M4 18h10"/>',
+ pencil:'<path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+ git:'<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 8.5v7M18 10.5c0 4-6 3-10.5 5.5"/>',
+ user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+ inbox:'<path d="M3 13h5l2 3h4l2-3h5"/><path d="M5 5h14l2 8v6H3v-6z"/>'
+};
+function ic(n){const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('class','i');s.setAttribute('aria-hidden','true');s.innerHTML=ICONS[n]||'';return s}
+
+const MEMBERS=[{k:'shaked',n:'שקד'},{k:'dana',n:'דנה'},{k:'shira',n:'שירה'},{k:'shahar',n:'שחר'},{k:'yarden',n:'ירדן'}];
+const ORDER=['todo','doing','done'];
+const STATUS={todo:{n:'לביצוע'},doing:{n:'בעבודה'},done:{n:'הושלם'}};
+const TYPES=['תוכן','מחקר','פיתוח'];
+const TYC={'תוכן':'c','מחקר':'r','פיתוח':'d'};
+const ghParse=u=>{const m=typeof u==='string'&&u.trim().match(/^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/(?:blob|tree)\/[^/]+\/(.+)$/);return m?{url:u.trim(),repo:m[1]+'/'+m[2],path:decodeURIComponent(m[3])}:null};
+const hasProofOf=t=>!!(t.proof||t.proofLink||(t.ghFile&&t.ghFile.url));
+const typesOf=t=>Array.isArray(t.types)?t.types:(t.type?[t.type]:[]);
+const typeChips=t=>{const a=typesOf(t);return a.length?h('span',{style:'display:inline-flex;flex-wrap:wrap;gap:4px'},a.map(x=>h('span',{className:'chip ty ty-'+(TYC[x]||'x')},x))):h('span',{className:'nil'},'—')};
+const mem=k=>MEMBERS.find(m=>m.k===k);
+const memberName=k=>(mem(k)||{n:'לא שויך'}).n;
+
+let attachMode='gh',realOwner=false,preview='';
+function setPreview(k){preview=k;if(k){owner=false;me=k;meLocked=true;scope='mine'}else{owner=realOwner;me='shaked';meLocked=false;scope='all'}status='all';closeModal();render()}
+const SB_URL='https://urnphfbgzkoxaemfhwtn.supabase.co';
+const SB_KEY='sb_publishable_3A3jkfrNNt4tTxLkZ2lwvA_LPvdqvwp';
+const sb=window.supabase.createClient(SB_URL,SB_KEY);
+let db=null,assets=null,owner=false,tickets=[],loaded=false,openId=null,unsubC=null,comments=[],editing=false,ghUser='';
+let me='',meLocked=true,scope=null,status='all';
+const ts=v=>v?Date.parse(v):0;
+function fromRow(r){return{id:r.id,num:r.num,title:r.title,description:r.description||'',assignee:r.assignee||'',types:r.types||[],status:r.status,
+  recDeadline:r.rec_deadline||'',deadline:r.deadline||'',createdAt:ts(r.created_at),startedAt:ts(r.started_at),doneAt:ts(r.done_at),
+  cmtCount:r.cmt_count||0,proof:r.proof||null,proofLink:r.proof_link||'',ghFile:r.gh_file||null,github:!!r.github}}
+const MAP={recDeadline:'rec_deadline',startedAt:'started_at',doneAt:'done_at',proofLink:'proof_link',ghFile:'gh_file',proofBy:'proof_by',createdAt:'created_at',cmtCount:'cmt_count'};
+function toRow(p){const o={};for(const[k,v]of Object.entries(p)){if(k==='type')continue;const c=MAP[k]||k;let x=v;
+  if(c==='rec_deadline'||c==='deadline'||c==='assignee')x=v||null;else if(c==='started_at'||c==='done_at')x=v?new Date(v).toISOString():null;o[c]=x}return o}
+async function loadTickets(){const{data,error}=await sb.from('tickets').select('*').order('num');if(error)throw error;tickets=data.map(fromRow);loaded=true;render();if(openId&&!editing)drawTicket()}
+
+function h(tag,attrs,...kids){const el=document.createElement(tag);
+  if(attrs)for(const[k,v]of Object.entries(attrs)){if(v==null||v===false)continue;
+    if(k.startsWith('on'))el.addEventListener(k.slice(2),v);else if(k==='style')el.setAttribute('style',v);else if(k in el&&k!=='list')el[k]=v;else el.setAttribute(k,v===true?'':v)}
+  for(const c of kids.flat()){if(c==null||c===false)continue;el.append(c.nodeType?c:document.createTextNode(String(c)))}
+  return el}
+const $=id=>document.getElementById(id);
+function toast(t){document.querySelectorAll('.toast').forEach(x=>x.remove());const el=h('div',{className:'toast',role:'status'},t);document.body.append(el);setTimeout(()=>el.remove(),2600)}
+function tid(t){return 'SQ2-'+String(t.num||0).padStart(2,'0')}
+function fmt(s){if(!s)return '';const[y,m,d]=s.split('-');return d+'.'+m}
+function fmtLong(s){if(!s)return '';const[y,m,d]=s.split('-');return d+'.'+m+'.'+y}
+function isLate(t){const dl=t.deadline||t.recDeadline;if(!dl||t.status==='done')return false;return new Date(dl+'T23:59:59')<new Date()}
+function safeUrl(u){return typeof u==='string'&&/^https:\/\//i.test(u)?u:null}
+function av(k,lg){const m=mem(k);return h('span',{className:'av'+(lg?' lg':'')+(m?'':' none'),'aria-hidden':'true'},m?m.n[0]:ic('user'))}
+function tag(s){s=STATUS[s]?s:'todo';return h('span',{className:'tag '+s},h('span',{className:'sq'}),STATUS[s].n)}
+const isMember=()=>!owner;
+function scoped(){return (isMember()&&scope==='mine'&&me)?tickets.filter(t=>t.assignee===me):tickets}
+
+/* static chrome */
+$('mark').append(ic('grid'));
+$('newBtn').append(ic('plus'),'כרטיס חדש');
+$('newBtn').addEventListener('click',()=>openNew());
+
+
+function renderWho(){
+  const box=$('me-box');
+  const nm=realOwner?'שקד · עורך':memberName(realOwner?'shaked':me);
+  box.replaceChildren(h('label',null,ghUser?'@'+ghUser:'מחובר/ת'),h('span',{className:'fixed',style:'display:block'},realOwner?'שקד · עורך':nm),
+    h('button',{className:'out',onclick:async()=>{await sb.auth.signOut();location.reload()}},'יציאה'))
+  $('me-av').replaceChildren(av(owner?'shaked':me,true))}
+
+function render(){
+  if(scope===null)scope=(isMember()&&me)?'mine':'all';
+  const all=tickets,open=all.filter(t=>t.status!=='done');
+  const cur=owner?'shaked':me;
+  $('team').replaceChildren(...MEMBERS.map(m=>{const kids=[av(m.k),h('span',null,m.n),h('span',null,open.filter(t=>t.assignee===m.k).length+' פתוחות')];
+    return realOwner?h('button',{className:'m'+(m.k===cur?' is-me':''),title:m.k==='shaked'?'התצוגה שלי':'צפייה בתור '+m.n,onclick:()=>setPreview(m.k==='shaked'?'':m.k)},...kids)
+      :h('div',{className:'m'+(m.k===cur?' is-me':'')},...kids)}));
+  $('team-h').textContent=realOwner?'הצוות · לחיצה על שם מציגה את הדף שלו':'הצוות';
+  $('newBtn').hidden=!owner||!db;
+  renderWho();
+  const sc=scoped(),scOpen=sc.filter(t=>t.status!=='done'),late=scOpen.filter(isLate).length;
+  const mine=isMember()&&scope==='mine';
+  $('summary').textContent=!loaded?'טוען…':!all.length?'עוד אין משימות.':
+    scOpen.length?((mine?'יש לך ':'יש ')+scOpen.length+' משימות פתוחות'+(late?', ו־'+late+' באיחור.':'. אף אחת לא באיחור.')):(sc.length?'הכול הושלם.':(mine?'אין לך משימות כרגע.':'אין משימות פתוחות.'));
+  const b=$('banner');b.replaceChildren();
+  if(preview)b.append(h('div',{className:'banner',style:'border-color:var(--ink);background:var(--white)'},ic('user'),h('span',null,'זה הדף כמו ש'+memberName(preview)+' רואה אותו. אפשר ללחוץ על הכול, אבל שום דבר לא נשמר.'),h('button',{className:'btn',style:'margin-inline-start:auto',onclick:()=>setPreview('')},'חזרה לתצוגה שלי')));
+  renderStats(sc,late);renderWin(sc);renderBar(sc);renderMain(sc);renderFoot()}
+
+function renderStats(sc,late){
+  const week=Date.now()-7*864e5,done=sc.filter(t=>t.status==='done');
+  const st=[
+    {k:'לביצוע',c:'var(--todo)',v:sc.filter(t=>t.status==='todo').length,sub:'עוד לא התחילו'},
+    {k:'בעבודה',c:'var(--doing)',v:sc.filter(t=>t.status==='doing').length,sub:'בתהליך עכשיו'},
+    {k:'הושלמו השבוע',c:'var(--done)',v:done.filter(t=>(t.doneAt||0)>week).length,sub:'מתוך '+done.length+' שהושלמו'},
+    {k:'באיחור',c:'var(--ink)',v:late,sub:late?'עברו את הדדליין':'הכול בזמן'}];
+  $('stats').replaceChildren(...st.map(s=>h('div',{className:'stat'},
+    h('div',{className:'k'},h('span',{className:'sq',style:'background:'+s.c}),s.k),
+    h('div',{className:'v'},loaded?s.v:'–'),h('div',{className:'sub'},s.sub))))}
+
+function renderWin(sc){const w=$('win');w.replaceChildren();
+  const allDone=loaded&&sc.length>0&&sc.every(t=>t.status==='done');
+  if(!allDone)return;
+  const mine=isMember()&&scope==='mine';
+  w.append(h('div',{className:'win',role:'status'},ic('check'),h('b',null,mine?'סיימת את כל המשימות שלך.':'כל המשימות הושלמו.'),h('span',null,'כל הכבוד. משימה חדשה תופיע כאן כשתיפתח.')));
+  const key='conf:'+(mine?me:'all')+':'+sc.map(t=>t.id).sort().join(',');
+  let seen=false;try{seen=sessionStorage.getItem(key)==='1';sessionStorage.setItem(key,'1')}catch(e){}
+  if(!seen)confetti()}
+
+function renderBar(sc){const bar=$('bar');bar.replaceChildren();bar.hidden=loaded&&!tickets.length;
+  const cnt=s=>s==='all'?sc.length:sc.filter(t=>t.status===s).length;
+  const st=h('div',{className:'seg',role:'group','aria-label':'סינון לפי סטטוס'},
+    [['all','הכול'],['todo','לביצוע'],['doing','בעבודה'],['done','הושלם']].map(([k,n])=>h('button',{'aria-pressed':String(status===k),onclick:()=>{status=k;render()}},
+      k==='all'?null:h('span',{className:'sq',style:'background:var(--'+k+')'}),n,h('span',{className:'n'},loaded?cnt(k):''))));
+  bar.append(h('div',{className:'grp'},st));
+  if(isMember()&&me){bar.append(h('div',{className:'grp scope'},h('div',{className:'seg',role:'group','aria-label':'של מי'},
+    [['mine','המשימות שלי'],['all','כל המשימות']].map(([k,n])=>h('button',{'aria-pressed':String(scope===k),onclick:()=>{scope=k;render()}},n)))))}}
+
+const byStatus=(a,b)=>ORDER.indexOf(a.status)-ORDER.indexOf(b.status)||(a.num||0)-(b.num||0);
+function stateEl(glyph,title,text,btn){return h('div',{className:'state'},h('span',{className:'glyph'},ic(glyph)),h('b',null,title),text?h('span',null,text):null,btn||null)}
+
+function renderMain(sc){const main=$('main');
+  if(!loaded){main.replaceChildren(stateEl('grid','טוען את המשימות…',''));return}
+  if(!tickets.length){main.replaceChildren(owner?stateEl('inbox','עוד אין משימות','פתח כרטיס חדש, או כתוב לקלוד בשיחה אילו משימות לפתוח.'):
+    stateEl('inbox','עוד אין משימות','כששקד יפתח משימה, היא תופיע כאן.'));return}
+  const list=sc.filter(t=>status==='all'||t.status===status).sort(byStatus);
+  if(!list.length){
+    const mine=isMember()&&scope==='mine';
+    if(mine&&!sc.length){main.replaceChildren(stateEl('inbox','אין לך משימות כרגע','משימה שתשויך אלייך תופיע כאן.',h('button',{className:'btn',onclick:()=>{scope='all';render()}},'הצגת כל המשימות')));return}
+    main.replaceChildren(stateEl('check','אין כאן משימות',status==='done'?'עוד לא הושלמה אף משימה.':'אין משימות בסטטוס "'+STATUS[status].n+'".',h('button',{className:'btn',onclick:()=>{status='all';render()}},'הצגת הכול')));return}
+  const cols=['מזהה','משימה','סטטוס','אחראית','דדליין','סוג','קובץ','תגובות'];if(owner)cols.push('גיטהאב');
+  main.replaceChildren(h('div',{className:'tbl-wrap'},h('table',null,
+    h('thead',null,h('tr',null,cols.map(x=>h('th',{scope:'col'},x)))),
+    h('tbody',null,list.map(t=>{const dl=t.deadline,late=isLate(t);
+      return h('tr',{className:t.status==='done'?'is-done':null,tabIndex:0,onclick:()=>openTicket(t.id),onkeydown:e=>{if(e.key==='Enter')openTicket(t.id)}},
+        h('td',{className:'rh'},h('span',{className:'id'},tid(t))),
+        h('td',null,h('span',{className:'t'},t.title||'ללא כותרת'),t.description?h('span',{className:'d'},t.description):null),
+        h('td',null,tag(t.status)),
+        h('td',null,h('span',{className:'who'},av(t.assignee),memberName(t.assignee))),
+        h('td',null,h('span',{className:'two'},
+          dl?h('span',{className:late?'late':null},(late?'באיחור · ':'')+fmtLong(dl)):h('span',{className:late?'late':'nil'},late?'באיחור':'לא נבחר'),
+          t.recDeadline?h('small',null,'מומלץ '+fmt(t.recDeadline)):null)),
+        h('td',null,typeChips(t)),
+        h('td',null,(t.ghFile&&t.ghFile.url)?h('span',{className:'inline'},ic('git'),'גיטהאב'):(t.proof||t.proofLink)?h('span',{className:'inline'},ic('clip'),'יש'):h('span',{className:'nil'},'—')),
+        h('td',null,t.cmtCount?h('span',{className:'inline'},ic('msg'),t.cmtCount):h('span',{className:'nil'},'—')),
+        owner?h('td',null,t.status!=='done'?h('span',{className:'nil'},'—'):t.github?h('span',{className:'inline'},ic('git'),'עלה'):h('span',null,'עוד לא')):null)})))))}
+
+function renderFoot(){const f=$('foot');f.replaceChildren();if(!loaded||!tickets.length)return;
+  f.append(h('div',{className:'foot'},h('span',null,'לחיצה על שורה פותחת את הכרטיס.'),
+    owner?h('span',null,'להעלאה לגיטהאב, כתוב לקלוד: "תעלה את מה שהסתיים".'):h('span',null,'כדי לסמן הושלם, מצרפים קובץ או קישור בכרטיס.')))}
+
+/* confetti: one burst, status colors */
+function confetti(){
+  if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const c=h('canvas',{id:'confetti','aria-hidden':'true'});document.body.append(c);
+  const x=c.getContext('2d');const dpr=window.devicePixelRatio||1;
+  const W=c.width=innerWidth*dpr,H=c.height=innerHeight*dpr;
+  const cols=['#2B6F9E','#A65B1F','#2F7350','#18181B','#9CC3E0','#E9B88C','#9ED1B3'];
+  const P=Array.from({length:160},()=>({x:W*(.2+Math.random()*.6),y:H*.35+Math.random()*H*.1,vx:(Math.random()-.5)*16*dpr,vy:(-8-Math.random()*12)*dpr,
+    s:(4+Math.random()*6)*dpr,r:Math.random()*6,vr:(Math.random()-.5)*.3,c:cols[Math.random()*cols.length|0]}));
+  const t0=performance.now();
+  (function f(now){const el=now-t0;x.clearRect(0,0,W,H);
+    for(const p of P){p.vy+=.45*dpr;p.vx*=.99;p.x+=p.vx;p.y+=p.vy;p.r+=p.vr;
+      x.save();x.globalAlpha=Math.max(0,1-el/3200);x.translate(p.x,p.y);x.rotate(p.r);x.fillStyle=p.c;x.fillRect(-p.s/2,-p.s/4,p.s,p.s/2);x.restore()}
+    if(el<3200)requestAnimationFrame(f);else c.remove()})(t0)}
+
+/* modal */
+function closeModal(){openId=null;editing=false;if(unsubC){unsubC();unsubC=null}comments=[];$('layer').replaceChildren();document.removeEventListener('keydown',escKey)}
+function escKey(e){if(e.key==='Escape')closeModal()}
+function shell(crumb,main,side,label,opts){opts=opts||{};
+  const body=side?h('div',{className:'modal-b'},h('div',{className:'mmain'},main),h('div',{className:'mside'},side))
+    :h('div',{className:'modal-b',style:'grid-template-columns:minmax(0,1fr)'},main);
+  const m=h('div',{className:'modal'+(opts.narrow?' narrow':''),role:'dialog','aria-modal':'true','aria-label':label,dir:'rtl',lang:'he'},
+    h('div',{className:'modal-h'},h('div',{className:'crumb'},crumb),h('button',{className:'btn ghost icon','aria-label':'סגירה',onclick:closeModal},ic('x'))),
+    body,opts.foot||null);
+  $('layer').replaceChildren(h('div',{className:'scrim',onclick:closeModal}),m);
+  document.removeEventListener('keydown',escKey);document.addEventListener('keydown',escKey);return m}
+
+const PV='זו תצוגה מקדימה. שום דבר לא נשמר.';
+async function upd(id,patch,msg){if(preview){toast(PV);return false}const{error}=await sb.from('tickets').update(toRow(patch)).eq('id',id);
+  if(error){toast('העדכון לא נשמר. נסו שוב.');return false}if(msg)toast(msg);await loadTickets().catch(()=>{});return true}
+
+function openNew(){if(!owner||!db)return;openId=null;
+  const title=h('input',{id:'n-title',className:'ttl-in',maxLength:140,placeholder:'שם המשימה','aria-label':'שם המשימה'});
+  const desc=h('textarea',{id:'n-desc',className:'dsc-in',placeholder:'מה צריך לעשות, ומה נחשב סיום','aria-label':'תיאור'});
+  const radios=(name,items,first,multi)=>h('div',{className:'opts',role:multi?'group':'radiogroup'},items.map((it,i)=>h('label',{className:'opt'},
+    h('input',{type:multi?'checkbox':'radio',name,value:it.v,checked:i===first}),h('span',{className:'plain'+(multi?' ty ty-'+(TYC[it.v]||'x'):'')},it.n))));
+  const asg=radios('n-as',MEMBERS.filter(m=>m.k!=='shaked').map(m=>({v:m.k,n:m.n,av:true})).concat([{v:'shaked',n:'שקד',av:true}]),-1);
+  const typ=radios('n-type',TYPES.map(x=>({v:x,n:x})),-1,true);
+  const rec=h('input',{id:'n-rec',className:'inp',type:'date',style:'max-width:200px'});
+  const prop=(k,hint,v)=>h('div',{className:'prop'},h('div',{className:'k'},h('span',null,k),hint?h('span',{className:'hint'},hint):null),h('div',{className:'v'},v));
+  const err=h('div',{className:'err',role:'alert'});
+  const btn=h('button',{className:'btn cta',type:'submit',form:'nf'},'פתיחת כרטיס');
+  const form=h('form',{id:'nf',className:'nf',onsubmit:async e=>{e.preventDefault();err.textContent='';const tt=title.value.trim();
+      if(!tt){err.textContent='חסר שם למשימה.';title.focus();return}
+      const a=(form.querySelector('input[name="n-as"]:checked')||{}).value||'';
+      const tys=[...form.querySelectorAll('input[name="n-type"]:checked')].map(x=>x.value);
+      btn.disabled=true;
+      try{const num=tickets.reduce((m,t)=>Math.max(m,t.num||0),0)+1;
+        const{error}=await sb.from('tickets').insert({title:tt,description:desc.value.trim(),assignee:a||null,types:tys,rec_deadline:rec.value||null,num,status:'todo'});if(error)throw error;await loadTickets();
+        closeModal();toast('הכרטיס נפתח')}catch(x){err.textContent='הכרטיס לא נשמר. נסה שוב בעוד רגע.';btn.disabled=false}}},
+    title,desc,
+    h('div',{className:'props'},
+      prop('אחראית',null,asg),
+      prop('סוג','אפשר כמה',typ),
+      prop('דדליין מומלץ','היא בוחרת דדליין משלה',rec)));
+  const foot=h('div',{className:'modal-f'},err.textContent?err:h('span',{className:'hint'},'אפשר לשנות הכול גם אחרי הפתיחה.'),h('div',{style:'display:flex;gap:8px'},h('button',{className:'btn ghost',type:'button',onclick:closeModal},'ביטול'),btn));
+  form.append(h('div',{style:'padding:0 22px 12px'},err));
+  shell([h('span',null,'משימות'),h('span',null,'/'),h('span',null,'כרטיס חדש')],form,null,'כרטיס חדש',{narrow:true,foot});title.focus()}
+
+function openTicket(id){openId=id;attachMode='gh';editing=false;if(unsubC){unsubC();unsubC=null}comments=[];
+  const loadC=async()=>{const{data}=await sb.from('comments').select('*').eq('ticket_id',id).order('at');comments=(data||[]).map(c=>({id:c.id,who:c.who,text:c.text,kind:c.kind,at:ts(c.at)}));if(openId===id&&!editing)drawTicket()};
+  const ch=sb.channel('c-'+id).on('postgres_changes',{event:'INSERT',schema:'public',table:'comments',filter:'ticket_id=eq.'+id},loadC).subscribe();
+  unsubC=()=>sb.removeChannel(ch);loadC();
+  drawTicket()}
+
+function drawTicket(){const t=tickets.find(x=>x.id===openId);if(!t){closeModal();return}
+  const prev=document.querySelector('.modal-b');const scroll=prev?prev.scrollTop:0;
+  const active=document.activeElement&&document.activeElement.id;
+  const canWrite=!!db;const hasProof=hasProofOf(t);const who=owner?'shaked':me;
+
+  const main=[];
+  if(owner&&canWrite&&editing){
+    const ti=h('input',{id:'e-title',className:'inp',value:t.title||'',maxLength:140,style:'font-size:1rem;font-weight:500'});
+    const de=h('textarea',{id:'e-desc',className:'inp',value:t.description||''});
+    main.push(h('div',{className:'blk'},ti,de,
+      h('div',{style:'display:flex;gap:8px'},h('button',{className:'btn',onclick:async()=>{const v=ti.value.trim();if(!v){toast('חסר שם למשימה');return}
+          if(await upd(t.id,{title:v,description:de.value.trim()},'השינויים נשמרו')){editing=false;drawTicket()}}},'שמירת שינויים'),
+        h('button',{className:'btn ghost',onclick:()=>{editing=false;drawTicket()}},'ביטול'))))}
+  else{
+    main.push(h('div',{className:'blk'},h('div',{className:'blk-h'},h('h2',null,t.title||'ללא כותרת'),
+      owner&&canWrite?h('button',{className:'btn ghost',onclick:()=>{editing=true;drawTicket()}},ic('pencil'),'עריכה'):null),
+      h('div',{className:'desc'+(t.description?'':' none')},t.description||'אין תיאור.')))}
+
+  const att=h('div',{className:'attach'+(hasProof?' has':'')});
+  if(t.proof&&t.proof.path){const isImg=/^image\//.test(t.proof.type||'');const img=isImg?h('img',{alt:''}):null;
+    if(img)sb.storage.from('proofs').createSignedUrl(t.proof.path,3600).then(r=>{if(r.data)img.src=r.data.signedUrl});
+    att.append(h('div',{className:'file'},img||h('span',{className:'fi'},ic('file')),h('button',{className:'linkish',onclick:async()=>{const w=window.open('','_blank');
+      const r=await sb.storage.from('proofs').createSignedUrl(t.proof.path,3600);if(r.data&&w)w.location=r.data.signedUrl;else{if(w)w.close();toast('אי אפשר לפתוח את הקובץ כרגע.')}}},t.proof.name||'קובץ מצורף')))}
+  const pl=safeUrl(t.proofLink);
+  if(pl)att.append(h('div',{className:'file'},h('span',{className:'fi'},ic('link')),h('a',{href:pl,target:'_blank',rel:'noopener noreferrer',dir:'ltr'},pl)));
+  const gh=t.ghFile&&ghParse(t.ghFile.url);
+  if(gh)att.append(h('div',{className:'file gh-file'},h('span',{className:'fi'},ic('git')),h('div',{style:'min-width:0;display:flex;flex-direction:column;gap:2px'},
+    h('a',{href:gh.url,target:'_blank',rel:'noopener noreferrer',dir:'ltr'},gh.path),h('span',{className:'hint'},'מגיטהאב · '+gh.repo+(t.ghFile.by?' · צירפה '+memberName(t.ghFile.by):'')),
+    owner?h('span',{className:'hint',style:'color:var(--ink-2)'},'להכניס אצלך: כתוב לקלוד "תביא את הקובץ של '+tid(t)+'".'):null)));
+  if(canWrite){
+    if(!hasProof)att.append(h('span',{className:'up'},ic('upload')),
+      h('div',{className:'up-t'},h('b',null,'צרפו את מה שיצא מהמשימה'),h('span',{className:'hint'},'מספיק לצרף מגיטהאב. אפשר גם קובץ או קישור, או את שניהם.')));
+    const ferr=h('div',{className:'err',role:'alert'});
+    const acts=h('div',{className:'acts'});
+    if(assets){const fi=h('input',{id:'f-file',type:'file',hidden:true,accept:'image/*,application/pdf,video/mp4,video/webm,text/markdown,text/plain'});
+      fi.addEventListener('change',async()=>{const file=fi.files[0];if(!file)return;if(preview){toast(PV);fi.value='';return}ferr.textContent='';
+        if(file.size>20*1024*1024){ferr.textContent='הקובץ גדול מ־20 מגה. אפשר לצרף קישור במקום.';return}
+        toast('מעלה את הקובץ…');try{const path=t.id+'/'+Date.now()+'-'+file.name.replace(/[^\w.\-]+/g,'_').slice(-80);
+          const{error}=await sb.storage.from('proofs').upload(path,file,{contentType:file.type||undefined});if(error)throw error;
+          await upd(t.id,{proof:{path,name:file.name.slice(0,120),type:file.type||''},proofBy:who||''},'הקובץ צורף')}
+        catch(e){ferr.textContent='ההעלאה נכשלה. אפשר לצרף מגיטהאב או קישור במקום.'}});
+      acts.append(fi,h('button',{className:'btn',onclick:()=>fi.click()},ic('upload'),t.proof?'החלפת קובץ':'העלאת קובץ'))}
+    const li=h('input',{id:'f-link',className:'inp',type:'url',placeholder:'https://',value:t.proofLink||'',dir:'ltr','aria-label':'קישור לקובץ'});
+    acts.append(h('div',{className:'linkbox'},li,h('button',{className:'btn',onclick:()=>{const v=li.value.trim();ferr.textContent='';
+      if(v&&!safeUrl(v)){ferr.textContent='הקישור צריך להתחיל ב־https://';return}upd(t.id,{proofLink:v},v?'הקישור נשמר':'הקישור הוסר')}},ic('link'),'שמירת קישור')));
+    const gi=h('input',{id:'f-gh',className:'inp',type:'url',placeholder:'https://github.com/…/blob/…/file.md',value:(t.ghFile&&t.ghFile.url)||'',dir:'ltr','aria-label':'קישור לקובץ בגיטהאב'});
+    const ghRow=h('div',{className:'ghrow'},h('div',{className:'linkbox'},gi,h('button',{className:'btn',onclick:()=>{const v=gi.value.trim();ferr.textContent='';
+      if(!v){upd(t.id,{ghFile:{url:''}},'הקובץ מגיטהאב הוסר');return}
+      if(!ghParse(v)){ferr.textContent='צריך קישור לקובץ בגיטהאב, שמתחיל ב־https://github.com/ ויש בו /blob/.';return}
+      upd(t.id,{ghFile:{url:v,by:who||'',at:Date.now()}},'הקובץ מגיטהאב צורף')}},'צירוף')));
+    const mode=h('div',{className:'amode',role:'group','aria-label':'איך מצרפים'},
+      h('button',{'aria-pressed':String(attachMode==='gh'),onclick:()=>{attachMode='gh';drawTicket()}},ic('git'),'מגיטהאב'),
+      h('button',{'aria-pressed':String(attachMode==='file'),onclick:()=>{attachMode='file';drawTicket()}},ic('upload'),'קובץ או קישור'));
+    if(!hasProof)mode.style.alignSelf='center';
+    ghRow.style.borderTop='0';ghRow.style.paddingTop='0';
+    att.append(mode,attachMode==='gh'?ghRow:acts,ferr)}
+  else if(!hasProof)att.append(h('span',{className:'hint'},'לא צורף קובץ.'));
+  main.push(h('div',{className:'blk'},h('div',{className:'blk-h'},h('h4',null,ic('clip'),'קובץ הסיום')),att));
+
+  const cs=h('div',{className:'blk'},h('div',{className:'blk-h'},h('h4',null,ic('msg'),'תגובות ושאלות'),h('span',{className:'hint'},comments.length?comments.length+' תגובות':'')));
+  if(canWrite){const ta=h('textarea',{id:'f-cmt',className:'inp',placeholder:who?'כתבו תגובה או שאלה…':'בחרו את השם שלכם בתפריט כדי להגיב',disabled:!who,maxLength:1500,style:'min-height:76px'});
+    const q=h('input',{id:'f-q',type:'checkbox'});
+    const send=async()=>{const text=ta.value.trim();if(!text||!who)return;if(preview){toast(PV);return}
+      const{error}=await sb.from('comments').insert({ticket_id:t.id,who,text,kind:q.checked?'q':'c'});if(error){toast('התגובה לא נשלחה. נסו שוב.');return}ta.value='';loadTickets().catch(()=>{})};
+    cs.append(h('div',{className:'compose'},av(who,true),h('div',null,ta,h('div',{className:'row'},
+      h('button',{className:'btn',disabled:!who,onclick:send},'שליחה'),h('label',{className:'check'},q,'זו שאלה')))))}
+  cs.append(comments.length?h('div',{className:'comments'},comments.slice().reverse().map(c=>h('div',{className:'cmt'},av(c.who,true),h('div',null,
+    h('div',{className:'by'},h('b',null,memberName(c.who)),c.kind==='q'?h('span',{className:'q'},'שאלה'):null,h('span',null,c.at?new Date(c.at).toLocaleString('he-IL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}):'')),
+    h('p',null,c.text))))):h('span',{className:'hint'},'אין תגובות עדיין.'));
+  main.push(cs);
+
+  const side=[];
+  const seg=h('div',{className:'stseg',role:'group','aria-label':'סטטוס'},ORDER.map(s=>{const blocked=s==='done'&&!hasProof&&t.status!=='done';
+    return h('button',{className:s+(t.status===s?' on':''),'aria-pressed':String(t.status===s),disabled:!canWrite||blocked,title:blocked?'קודם מצרפים קובץ':null,
+      onclick:()=>{if(t.status===s)return;const patch={status:s};if(s==='done')patch.doneAt=Date.now();if(s==='doing'&&!t.startedAt)patch.startedAt=Date.now();
+        upd(t.id,patch,s==='done'?'כל הכבוד, המשימה הושלמה':'הסטטוס עודכן ל"'+STATUS[s].n+'"')}},h('span',{className:'sq'}),STATUS[s].n)}));
+  side.push(h('div',{className:'side-pad'},h('span',{className:'lbl'},'סטטוס'),seg,
+    !hasProof&&t.status!=='done'?h('span',{className:'hint'},'כדי לסמן הושלם, צרפו קודם קובץ או קישור.'):null));
+  const prop=(k,v)=>h('div',{className:'prop'},h('span',{className:'k'},k),h('div',{className:'v'},v));
+  if(owner&&canWrite){
+    const as=h('select',{id:'s-assignee',className:'inp'},h('option',{value:''},'לא שויך'),MEMBERS.map(m=>h('option',{value:m.k,selected:m.k===t.assignee},m.n)));
+    as.addEventListener('change',()=>upd(t.id,{assignee:as.value},'האחראית עודכנה'));
+    const cur=typesOf(t);const ty=h('div',{className:'opts'},TYPES.map(x=>{const cb=h('input',{type:'checkbox',value:x,checked:cur.includes(x)});
+      cb.addEventListener('change',()=>{const v=[...ty.querySelectorAll('input:checked')].map(i=>i.value);upd(t.id,{types:v,type:v[0]||''},'הסוג עודכן')});
+      return h('label',{className:'opt'},cb,h('span',{className:'plain ty ty-'+(TYC[x]||'x')},x))}));
+    side.push(prop('אחראית',as),prop('סוג',ty))}
+  else side.push(prop('אחראית',h('span',{className:'who'},av(t.assignee),memberName(t.assignee))),prop('סוג',typeChips(t)));
+  const dl=h('input',{id:'s-deadline',className:'inp',type:'date',value:t.deadline||'',disabled:!canWrite,'aria-label':'דדליין'});
+  dl.addEventListener('change',()=>upd(t.id,{deadline:dl.value||''},'הדדליין נשמר'));
+  const later=t.deadline&&t.recDeadline&&t.deadline>t.recDeadline;
+  side.push(prop('דדליין',h('div',null,dl,h('div',{className:'rec'},t.recDeadline?('מומלץ: '+fmtLong(t.recDeadline)+(later?'. נבחר מאוחר יותר.':'')):'אין דדליין מומלץ'),
+    isLate(t)?h('div',{className:'rec late'},'עבר הדדליין'):null)));
+  if(owner&&canWrite){const rc=h('input',{id:'s-rec',className:'inp',type:'date',value:t.recDeadline||'','aria-label':'דדליין מומלץ'});
+    rc.addEventListener('change',()=>upd(t.id,{recDeadline:rc.value||''},'הדדליין המומלץ עודכן'));side.push(prop('מומלץ',rc))}
+  side.push(h('div',{className:'meta-foot'},t.createdAt?h('span',null,'נפתח ב־'+new Date(t.createdAt).toLocaleDateString('he-IL')):null,
+    t.doneAt&&t.status==='done'?h('span',null,'הושלם ב־'+new Date(t.doneAt).toLocaleDateString('he-IL')):null,t.github?h('span',{style:'color:var(--ink);font-weight:600'},'עלה לגיטהאב'):null));
+  if(owner&&canWrite){const ds=h('div',{style:'padding:0 10px 12px'});ds.append(h('button',{className:'btn del',onclick:()=>{ds.replaceChildren(
+      h('div',{className:'confirm',style:'margin:0'},h('span',null,'למחוק את הכרטיס לצמיתות?'),
+        h('button',{className:'btn',onclick:async()=>{const{error}=await sb.from('tickets').delete().eq('id',t.id);if(error){toast('המחיקה נכשלה');return}closeModal();toast('הכרטיס נמחק');loadTickets()}},'מחיקה'),
+        h('button',{className:'btn ghost',onclick:()=>drawTicket()},'ביטול')))}},ic('trash'),'מחיקת כרטיס'));side.push(ds)}
+
+  const crumb=[h('span',null,'משימות'),h('span',null,'/'),h('span',{className:'id'},tid(t)),tag(t.status)];
+  const m=shell(crumb,main,side,t.title||'כרטיס');
+  const mb=m.querySelector('.modal-b');if(mb)mb.scrollTop=scroll;
+  if(active){const el=document.getElementById(active);if(el&&!el.disabled)el.focus({preventScroll:true})}}
+
+/* boot */
+function gate(kind){const g=$('gate');$('app').hidden=true;g.hidden=false;
+  const hd=h('div',{className:'hd'},h('span',{className:'mark',style:'width:26px;height:26px;border:1px solid var(--line-2);display:grid;place-items:center;background:var(--white)'},ic('grid')),h('div',null,h('b',{style:'font-family:var(--f-head);font-weight:500;font-size:.88rem;display:block'},'פיצ׳ר מילואים'),h('small',{style:'color:var(--muted);font-size:.76rem'},'משימות')));
+  let bd;
+  if(kind==='out')bd=h('div',{className:'bd'},h('h1',null,'כניסה ללוח המשימות'),h('p',null,'נכנסים עם חשבון הגיטהאב שלכם. רק חברי החוליה יכולים להיכנס.'),
+    h('button',{className:'btn cta',onclick:()=>sb.auth.signInWithOAuth({provider:'github',options:{redirectTo:location.origin+location.pathname}})},ic('git'),'כניסה עם GitHub'));
+  else bd=h('div',{className:'bd'},h('h1',null,'החשבון הזה לא ברשימת החוליה'),h('p',null,'נכנסת עם @'+(ghUser||'?')+'. אם זו טעות, שלחו לשקד את שם המשתמש שלכם בגיטהאב.'),
+    h('button',{className:'btn',onclick:async()=>{await sb.auth.signOut();location.reload()}},'יציאה וכניסה עם חשבון אחר'));
+  g.replaceChildren(h('div',{className:'box'},hd,bd))}
+(async()=>{
+  const{data:{session}}=await sb.auth.getSession();
+  if(!session){gate('out');return}
+  const md=session.user.user_metadata||{};ghUser=md.user_name||md.preferred_username||'';
+  const{data:who,error}=await sb.rpc('whoami');
+  if(error||!who||!who.length){gate('nolist');return}
+  $('gate').hidden=true;$('app').hidden=false;
+  db=true;assets=true;me=who[0].key;owner=who[0].role==='owner';realOwner=owner;scope=null;
+  render();
+  try{await loadTickets()}catch(e){loaded=true;render();$('banner').append(h('div',{className:'banner'},ic('alert'),'אי אפשר לטעון את הלוח כרגע. רעננו את הדף מאוחר יותר.'))}
+  sb.channel('tickets').on('postgres_changes',{event:'*',schema:'public',table:'tickets'},()=>loadTickets().catch(()=>{})).subscribe();
+})();
+})();
+</script>
+</body>
+</html>
