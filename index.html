@@ -308,6 +308,14 @@ td.dl .two>span.nil{font-weight:400;color:var(--faint)}
 td.dl.is-late .two>span:first-child{color:var(--doing)}
 td .btn.take{padding:2px 10px;font-size:.76rem}
 .free{display:inline-flex;align-items:center;font-size:.74rem;color:var(--muted);border:1px dashed var(--line-2);padding:0 7px;line-height:1.7;white-space:nowrap}
+.dw{border:1px solid var(--line-2);border-inline-start:3px solid var(--ink);background:var(--soft);padding:10px 14px;display:flex;flex-direction:column;gap:4px}
+.dw-k{display:inline-flex;align-items:center;gap:6px;font-family:var(--f-head);font-size:.78rem;font-weight:600;color:var(--ink)}
+.dw-k svg.i{width:14px;height:14px}
+.dw-v{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink);font-size:.92rem;line-height:1.55;font-weight:500}
+.dw-v.none{color:var(--muted);font-weight:400;font-size:.84rem}
+.dw-new{margin:0 22px 14px;border:1px solid var(--line-2);border-inline-start:3px solid var(--ink);background:var(--soft);padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.dw-in{all:unset;box-sizing:border-box;width:100%;min-height:2.8em;font-size:.9rem;line-height:1.5;white-space:pre-wrap}
+.dw-in::placeholder{color:var(--faint)}
 </style>
 </head>
 <body>
@@ -377,10 +385,10 @@ const ts=v=>v?Date.parse(v):0;
 function onDate(el,orig,save){let done=false;const go=()=>{const v=el.value||'';if(v===(orig||''))return;
   if(v&&(+v.slice(0,4)<2024||+v.slice(0,4)>2100))return;orig=v;save(v)};
   el.addEventListener('blur',go);el.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();go()}})}
-function fromRow(r){return{id:r.id,num:r.num,title:r.title,description:r.description||'',assignee:r.assignee||'',types:r.types||[],status:r.status,
+function fromRow(r){return{id:r.id,num:r.num,title:r.title,description:r.description||'',doneWhen:r.done_when||'',assignee:r.assignee||'',types:r.types||[],status:r.status,
   recDeadline:r.rec_deadline||'',deadline:r.deadline||'',createdAt:ts(r.created_at),startedAt:ts(r.started_at),doneAt:ts(r.done_at),
   cmtCount:r.cmt_count||0,proof:r.proof||null,proofLink:r.proof_link||'',ghFile:r.gh_file||null,github:!!r.github}}
-const MAP={recDeadline:'rec_deadline',startedAt:'started_at',doneAt:'done_at',proofLink:'proof_link',ghFile:'gh_file',proofBy:'proof_by',createdAt:'created_at',cmtCount:'cmt_count'};
+const MAP={doneWhen:'done_when',recDeadline:'rec_deadline',startedAt:'started_at',doneAt:'done_at',proofLink:'proof_link',ghFile:'gh_file',proofBy:'proof_by',createdAt:'created_at',cmtCount:'cmt_count'};
 function toRow(p){const o={};for(const[k,v]of Object.entries(p)){if(k==='type')continue;const c=MAP[k]||k;let x=v;
   if(c==='rec_deadline'||c==='deadline'||c==='assignee')x=v||null;else if(c==='started_at'||c==='done_at')x=v?new Date(v).toISOString():null;o[c]=x}return o}
 let lastSnap='';
@@ -487,7 +495,7 @@ function renderMain(sc){const main=$('main');
     h('tbody',null,list.map(t=>{const dl=t.deadline,late=isLate(t);
       return h('tr',{className:t.status==='done'?'is-done':null,tabIndex:0,onclick:()=>openTicket(t.id),onkeydown:e=>{if(e.key==='Enter')openTicket(t.id)}},
         h('td',{className:'rh'},h('span',{className:'id'},tid(t))),
-        h('td',null,h('span',{className:'t'},t.title||'ללא כותרת'),t.description?h('span',{className:'d'},t.description):null),
+        h('td',null,h('span',{className:'t'},t.title||'ללא כותרת'),t.doneWhen?h('span',{className:'d'},'גמור כש: '+t.doneWhen):t.description?h('span',{className:'d'},t.description):null),
         h('td',null,tag(t.status)),
         h('td',null,t.assignee?h('span',{className:'who'},av(t.assignee),memberName(t.assignee))
           :(isMember()&&me&&!preview&&t.status!=='done')?h('button',{className:'btn take',onclick:e=>{e.stopPropagation();take(t)}},'לקחת')
@@ -540,7 +548,8 @@ async function upd(id,patch,msg){if(preview){toast(PV);return false}const{error}
 
 function openNew(){if(!owner||!db)return;openId=null;
   const title=h('input',{id:'n-title',className:'ttl-in',maxLength:140,placeholder:'שם המשימה','aria-label':'שם המשימה'});
-  const desc=h('textarea',{id:'n-desc',className:'dsc-in',placeholder:'מה צריך לעשות, ומה נחשב סיום','aria-label':'תיאור'});
+  const desc=h('textarea',{id:'n-desc',className:'dsc-in',placeholder:'מה צריך לעשות','aria-label':'תיאור'});
+  const dw=h('textarea',{id:'n-dw',className:'dw-in',rows:2,maxLength:600,placeholder:'לדוגמה: יש קובץ MD שמסכם את כל הרעיונות, וקובץ MD לכל תמלול שיחה או מייל','aria-label':'גמור כש'});
   const radios=(name,items,first,multi)=>h('div',{className:'opts',role:multi?'group':'radiogroup'},items.map((it,i)=>h('label',{className:'opt'},
     h('input',{type:multi?'checkbox':'radio',name,value:it.v,checked:i===first}),h('span',{className:'plain'+(multi?' ty ty-'+(TYC[it.v]||'x'):'')},it.n))));
   const asg=radios('n-as',[{v:'',n:'פנויה'}].concat(MEMBERS.filter(m=>m.k!=='shaked').map(m=>({v:m.k,n:m.n,av:true})),[{v:'shaked',n:'שקד',av:true}]),0);
@@ -555,9 +564,10 @@ function openNew(){if(!owner||!db)return;openId=null;
       const tys=[...form.querySelectorAll('input[name="n-type"]:checked')].map(x=>x.value);
       btn.disabled=true;
       try{const num=tickets.reduce((m,t)=>Math.max(m,t.num||0),0)+1;
-        const{error}=await sb.from('tickets').insert({title:tt,description:desc.value.trim(),assignee:a||null,types:tys,rec_deadline:rec.value||null,num,status:'todo'});if(error)throw error;await loadTickets();
+        const{error}=await sb.from('tickets').insert({title:tt,description:desc.value.trim(),done_when:dw.value.trim()||null,assignee:a||null,types:tys,rec_deadline:rec.value||null,num,status:'todo'});if(error)throw error;await loadTickets();
         closeModal();toast('הכרטיס נפתח')}catch(x){err.textContent='הכרטיס לא נשמר. נסה שוב בעוד רגע.';btn.disabled=false}}},
     title,desc,
+    h('div',{className:'dw-new'},h('span',{className:'dw-k'},ic('check'),'גמור כש'),dw),
     h('div',{className:'props'},
       prop('אחראית','פנויה = מי שרוצה לוקח',asg),
       prop('סוג','אפשר כמה',typ),
@@ -581,13 +591,15 @@ function drawTicket(){const t=tickets.find(x=>x.id===openId);if(!t){closeModal()
   if(owner&&canWrite&&editing){
     const ti=h('input',{id:'e-title',className:'inp',value:t.title||'',maxLength:140,style:'font-size:1rem;font-weight:500'});
     const de=h('textarea',{id:'e-desc',className:'inp',value:t.description||''});
-    main.push(h('div',{className:'blk'},ti,de,
+    const ew=h('textarea',{id:'e-dw',className:'inp',rows:2,maxLength:600,value:t.doneWhen||'',placeholder:'גמור כש…'});
+    main.push(h('div',{className:'blk'},ti,de,h('label',{className:'dw-k',for:'e-dw'},ic('check'),'גמור כש'),ew,
       h('div',{style:'display:flex;gap:8px'},h('button',{className:'btn',onclick:async()=>{const v=ti.value.trim();if(!v){toast('חסר שם למשימה');return}
-          if(await upd(t.id,{title:v,description:de.value.trim()},'השינויים נשמרו')){editing=false;drawTicket()}}},'שמירת שינויים'),
+          if(await upd(t.id,{title:v,description:de.value.trim(),doneWhen:ew.value.trim()},'השינויים נשמרו')){editing=false;drawTicket()}}},'שמירת שינויים'),
         h('button',{className:'btn ghost',onclick:()=>{editing=false;drawTicket()}},'ביטול'))))}
   else{
     main.push(h('div',{className:'blk'},h('div',{className:'blk-h'},h('h2',null,t.title||'ללא כותרת'),
       owner&&canWrite?h('button',{className:'btn ghost',onclick:()=>{editing=true;drawTicket()}},ic('pencil'),'עריכה'):null),
+      h('div',{className:'dw'},h('span',{className:'dw-k'},ic('check'),'גמור כש'),t.doneWhen?h('div',{className:'dw-v'},t.doneWhen):h('div',{className:'dw-v none'},owner?'עוד לא נכתב. אפשר להוסיף בעריכה.':'עוד לא נכתב. אפשר לשאול את שקד בתגובות.')),
       h('div',{className:'desc'+(t.description?'':' none')},t.description||'אין תיאור.')))}
 
   const att=h('div',{className:'attach'+(hasProof?' has':'')});
